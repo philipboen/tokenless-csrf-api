@@ -1,11 +1,13 @@
 package app
 
 import (
+	"fmt"
 	"log"
 	"net/http"
 	"os"
 
-	"github.com/go-chi/chi"
+	"github.com/go-chi/chi/v5"
+	"github.com/sandoxlabs99/api/internal/api/routes"
 )
 
 type App struct {
@@ -22,24 +24,30 @@ func New() *App {
 		Logger: logger,
 	}
 
-	app.Router.Use(func(next http.Handler) http.Handler {
-		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			app.Logger.Printf("%s %s", r.Method, r.URL.Path)
-			next.ServeHTTP(w, r)
-		})
-	})
-
-	app.Router.Route("/", func(r chi.Router) {
-		r.Get("/health", func(w http.ResponseWriter, r *http.Request) {
-			w.WriteHeader(http.StatusOK)
-			w.Write([]byte("Health Check: OK\n"))
-		})
-	})
+	app.registerRoutes()
 
 	return app
 }
 
+func (a *App) registerRoutes() {
+	a.Router.Use(func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			a.Logger.Printf("%s %s", r.Method, r.URL.Path)
+			next.ServeHTTP(w, r)
+		})
+	})
+
+	routes.RegisterHealthRoutes(a.Router)
+}
+
 func (a *App) Start() error {
-	a.Logger.Println("Server is running at :8080")
-	return http.ListenAndServe(":8080", a.Router)
+	srv := &http.Server{
+		Addr:    ":8080",
+		Handler: a.Router,
+	}
+
+	startupMessage := fmt.Sprintf("Server is listening at %v", srv.Addr)
+	a.Logger.Println(startupMessage)
+
+	return srv.ListenAndServe()
 }
