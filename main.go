@@ -1,7 +1,15 @@
 package main
 
-import "fmt"
+import (
+	"log"
+
+	"github.com/sandoxlabs99/api/internal/app"
+)
 
 func main() {
-	fmt.Println("Hello World!")
+	application := app.New()
+
+	if err := application.Start(); err != nil {
+		log.Fatalf("Server failed to start: %v", err)
+	}
 }
