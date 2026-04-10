@@ -1,7 +1,11 @@
 package main
 
 import (
+	"context"
 	"fmt"
+	"os"
+	"os/signal"
+	"syscall"
 
 	"github.com/sandoxlabs99/api/internal/app"
 )
@@ -9,8 +13,11 @@ import (
 func main() {
 	application := app.New()
 
-	if err := application.Start(); err != nil {
-		srvErrMsg := fmt.Sprintf("Server failed to start: %v", err)
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	if err := application.Start(ctx); err != nil {
+		srvErrMsg := fmt.Sprintf("Server encountered an error: %v", err)
 		application.Logger.Fatal(srvErrMsg)
 	}
 }
