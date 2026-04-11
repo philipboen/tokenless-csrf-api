@@ -11,6 +11,7 @@ import (
 	"github.com/go-chi/chi/v5/middleware"
 	"github.com/sandoxlabs99/api/internal/api/routes"
 	"github.com/sandoxlabs99/api/internal/shared"
+	"github.com/sandoxlabs99/api/internal/vars"
 	"go.uber.org/zap"
 )
 
@@ -18,9 +19,12 @@ type App struct {
 	Router  *chi.Mux
 	Deps    *shared.Dependencies
 	Version string
+	Config  *vars.Config
 }
 
 func New(version string) *App {
+	cfg := vars.Load()
+
 	logger := zap.Must(zap.NewProduction()).Sugar()
 	defer logger.Sync()
 
@@ -34,6 +38,7 @@ func New(version string) *App {
 		Router:  r,
 		Deps:    deps,
 		Version: version,
+		Config:  cfg,
 	}
 
 	app.registerRoutes()
@@ -55,7 +60,7 @@ func (a *App) registerRoutes() {
 
 func (a *App) Start(ctx context.Context) error {
 	srv := &http.Server{
-		Addr:    ":8080",
+		Addr:    a.Config.Addr,
 		Handler: a.Router,
 	}
 
