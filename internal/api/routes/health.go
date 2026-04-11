@@ -3,10 +3,13 @@ package routes
 import (
 	"github.com/go-chi/chi/v5"
 	"github.com/sandoxlabs99/api/internal/api/handlers/health"
+	"github.com/sandoxlabs99/api/internal/shared"
 )
 
-func RegisterHealthRoutes(r chi.Router) {
+func RegisterHealthRoutes(r chi.Router, deps *shared.Dependencies, version string) {
+	handler := health.NewHandler(deps, version)
+
 	r.Route("/health", func(r chi.Router) {
-		r.Get("/", health.Get())
+		r.Get("/", handler.Get())
 	})
 }

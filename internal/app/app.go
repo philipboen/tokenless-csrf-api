@@ -4,27 +4,36 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log"
 	"net/http"
-	"os"
 	"time"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/go-chi/chi/v5/middleware"
 	"github.com/sandoxlabs99/api/internal/api/routes"
+	"github.com/sandoxlabs99/api/internal/shared"
+	"go.uber.org/zap"
 )
 
 type App struct {
-	Router *chi.Mux
-	Logger *log.Logger
+	Router  *chi.Mux
+	Deps    *shared.Dependencies
+	Version string
 }
 
-func New() *App {
+func New(version string) *App {
+	logger := zap.Must(zap.NewProduction()).Sugar()
+	defer logger.Sync()
+
+	deps := &shared.Dependencies{
+		Logger: logger,
+	}
+
 	r := chi.NewRouter()
-	logger := log.New(os.Stdout, "api: ", log.Ldate|log.Ltime)
 
 	app := &App{
-		Router: r,
-		Logger: logger,
+		Router:  r,
+		Deps:    deps,
+		Version: version,
 	}
 
 	app.registerRoutes()
@@ -33,15 +42,14 @@ func New() *App {
 }
 
 func (a *App) registerRoutes() {
-	a.Router.Use(func(next http.Handler) http.Handler {
-		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			a.Logger.Printf("%s %s", r.Method, r.URL.Path)
-			next.ServeHTTP(w, r)
-		})
-	})
+	// A good base middleware stack
+	a.Router.Use(middleware.RequestID)
+	a.Router.Use(middleware.RealIP)
+	a.Router.Use(middleware.Logger)
+	a.Router.Use(middleware.Recoverer)
 
 	a.Router.Route("/api/v1", func(r chi.Router) {
-		routes.RegisterHealthRoutes(r)
+		routes.RegisterHealthRoutes(r, a.Deps, a.Version)
 	})
 }
 
@@ -57,7 +65,7 @@ func (a *App) Start(ctx context.Context) error {
 	}()
 
 	startupMessage := fmt.Sprintf("Server is listening at %v", srv.Addr)
-	a.Logger.Println(startupMessage)
+	a.Deps.Logger.Info(startupMessage)
 
 	select {
 	case err := <-srvErr:
@@ -65,7 +73,7 @@ func (a *App) Start(ctx context.Context) error {
 			return err
 		}
 	case <-ctx.Done():
-		a.Logger.Println("Shutting down server...")
+		a.Deps.Logger.Info("Shutting down server...")
 
 		shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
