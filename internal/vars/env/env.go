@@ -1,7 +1,6 @@
 package env
 
 import (
-	"log"
 	"os"
 	"strconv"
 	"time"
@@ -16,30 +15,30 @@ func GetString(key, fallback string) string {
 	return val
 }
 
-func GetInt(key string, fallback int) int {
+func GetInt(key string, fallback int) (int, error) {
 	val := GetString(key, strconv.Itoa(fallback))
 	valAsInt, err := strconv.Atoi(val)
 	if err != nil {
-		log.Fatalf("An error occurred: %v", err)
+		return 0, err
 	}
 
-	return valAsInt
+	return valAsInt, nil
 }
 
-func GetBool(key string, fallback bool) bool {
+func GetBool(key string, fallback bool) (bool, error) {
 	val := GetString(key, strconv.FormatBool(fallback))
 	valAsBool, err := strconv.ParseBool(val)
 	if err != nil {
-		log.Fatalf("An error occurred: %v", err)
+		return false, err
 	}
-	return valAsBool
+	return valAsBool, nil
 }
 
-func GetDuration(key string, fallback string) time.Duration {
+func GetDuration(key string, fallback string) (time.Duration, error) {
 	val := GetString(key, fallback)
 	valAsDuration, err := time.ParseDuration(val)
 	if err != nil {
-		log.Fatalf("An error occurred: %v", err)
+		return 0, err
 	}
-	return valAsDuration
+	return valAsDuration, nil
 }

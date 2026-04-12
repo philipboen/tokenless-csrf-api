@@ -23,10 +23,13 @@ type App struct {
 }
 
 func New(version string) *App {
-	cfg := vars.Load()
-
 	logger := zap.Must(zap.NewProduction()).Sugar()
 	defer logger.Sync()
+
+	cfg, err := vars.Load()
+	if err != nil {
+		logger.Fatalf("invalid configuration: %v", err)
+	}
 
 	deps := &shared.Dependencies{
 		Logger: logger,
