@@ -2,12 +2,12 @@ package main
 
 import (
 	"context"
-	"fmt"
 	"os"
 	"os/signal"
 	"syscall"
 
 	"github.com/sandoxlabs99/api/internal/app"
+	"go.uber.org/zap"
 )
 
 var Version string = "dev"
@@ -19,7 +19,7 @@ func main() {
 	defer stop()
 
 	if err := application.Start(ctx); err != nil {
-		srvErrMsg := fmt.Sprintf("Server encountered an error: %v", err)
-		application.Deps.Logger.Fatal(srvErrMsg)
+		application.Deps.Logger.Error("server encountered an error", zap.Error(err))
+		os.Exit(1)
 	}
 }
