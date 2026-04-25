@@ -4,25 +4,26 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"net/http"
 	"time"
 
 	"github.com/go-chi/chi/v5"
-	"github.com/go-chi/chi/v5/middleware"
-	"github.com/sandoxlabs99/api/internal/api/routes"
+	"github.com/sandoxlabs99/api/internal/db"
 	"github.com/sandoxlabs99/api/internal/shared"
 	"github.com/sandoxlabs99/api/internal/vars"
 	"go.uber.org/zap"
 )
 
 type App struct {
-	Router  *chi.Mux
-	Deps    *shared.Dependencies
-	Version string
-	Config  *vars.Config
+	Router     *chi.Mux
+	Deps       *shared.Dependencies
+	Version    string
+	Config     *vars.Config
+	migrations fs.FS
 }
 
-func New(version string) *App {
+func New(version string, migrations fs.FS) *App {
 	logger := zap.Must(zap.NewProduction()).Sugar()
 	defer logger.Sync()
 
@@ -38,30 +39,24 @@ func New(version string) *App {
 	r := chi.NewRouter()
 
 	app := &App{
-		Router:  r,
-		Deps:    deps,
-		Version: version,
-		Config:  cfg,
+		Router:     r,
+		Deps:       deps,
+		Version:    version,
+		Config:     cfg,
+		migrations: migrations,
 	}
-
-	app.registerRoutes()
 
 	return app
 }
 
-func (a *App) registerRoutes() {
-	// A good base middleware stack
-	a.Router.Use(middleware.RequestID)
-	a.Router.Use(middleware.RealIP)
-	a.Router.Use(middleware.Logger)
-	a.Router.Use(middleware.Recoverer)
-
-	a.Router.Route("/api/v1", func(r chi.Router) {
-		routes.RegisterHealthRoutes(r, a.Deps, a.Version)
-	})
-}
-
 func (a *App) Start(ctx context.Context) error {
+	_, err := db.DBConnect(ctx, a.Config.DB_URL, a.Config.PoolCfg, a.migrations, a.Deps.Logger)
+	if err != nil {
+		a.Deps.Logger.Fatalf("failed to connect to DB: %v", err)
+	}
+
+	a.registerRoutes()
+
 	srv := &http.Server{
 		Addr:    a.Config.Addr,
 		Handler: a.Router,
