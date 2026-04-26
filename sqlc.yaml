@@ -1,0 +1,19 @@
+version: "2"
+overrides:
+  go:
+    overrides:
+      - db_type: "pg_catalog.timestamptz"
+        engine: "postgresql"
+        go_type:
+          import: "time"
+          type: "Time"
+      
+sql:
+  - engine: "postgresql"
+    schema: "./migrations"
+    queries: "/internal/store/users/queries.sql"
+    gen:
+      go:
+        package: "users"
+        sql_package: "pgx/v5"
+        out: "/internal/store/users"

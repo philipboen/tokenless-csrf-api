@@ -15,5 +15,6 @@ func (a *App) registerRoutes() {
 
 	a.Router.Route("/api/v1", func(r chi.Router) {
 		routes.RegisterHealthRoutes(r, a.Deps, a.Version)
+		routes.RegisterUserRoutes(r, a.Deps)
 	})
 }

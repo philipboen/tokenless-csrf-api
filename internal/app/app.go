@@ -9,8 +9,10 @@ import (
 	"time"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/go-playground/validator/v10"
 	"github.com/sandoxlabs99/api/internal/db"
 	"github.com/sandoxlabs99/api/internal/shared"
+	"github.com/sandoxlabs99/api/internal/store"
 	"github.com/sandoxlabs99/api/internal/vars"
 	"go.uber.org/zap"
 )
@@ -32,8 +34,11 @@ func New(version string, migrations fs.FS) *App {
 		logger.Fatalf("invalid configuration: %v", err)
 	}
 
+	validate := validator.New(validator.WithRequiredStructEnabled())
+
 	deps := &shared.Dependencies{
-		Logger: logger,
+		Logger:   logger,
+		Validate: validate,
 	}
 
 	r := chi.NewRouter()
@@ -50,10 +55,12 @@ func New(version string, migrations fs.FS) *App {
 }
 
 func (a *App) Start(ctx context.Context) error {
-	_, err := db.DBConnect(ctx, a.Config.DB_URL, a.Config.PoolCfg, a.migrations, a.Deps.Logger)
+	pool, err := db.DBConnect(ctx, a.Config.DB_URL, a.Config.PoolCfg, a.migrations, a.Deps.Logger)
 	if err != nil {
 		a.Deps.Logger.Fatalf("failed to connect to DB: %v", err)
 	}
+
+	a.Deps.Store = store.NewStore(pool)
 
 	a.registerRoutes()
 
