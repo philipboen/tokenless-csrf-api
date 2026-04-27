@@ -2,9 +2,11 @@ package user
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	gonanoid "github.com/matoous/go-nanoid/v2"
 	"github.com/sandoxlabs99/api/internal/shared"
@@ -50,6 +52,20 @@ func (h *Handler) CreateUser() http.HandlerFunc {
 			return
 		}
 
+		ctx, cancel := context.WithTimeout(r.Context(), utils.QueryTimeoutDuration)
+		defer cancel()
+
+		_, err := h.deps.Store.Users.GetUserByEmail(ctx, payload.Email)
+		if err == nil {
+			utils.BadRequestResponse(w, r, utils.ErrDuplicateEmail, h.deps.Logger)
+			return
+		}
+
+		if !errors.Is(err, pgx.ErrNoRows) {
+			utils.InternalServerError(w, r, err.Error(), h.deps.Logger)
+			return
+		}
+
 		publicID, err := gonanoid.New()
 		if err != nil {
 			utils.BadRequestResponse(w, r, err.Error(), h.deps.Logger)
@@ -64,15 +80,12 @@ func (h *Handler) CreateUser() http.HandlerFunc {
 			Password:  []byte(payload.Password),
 		}
 
-		ctx, cancel := context.WithTimeout(r.Context(), time.Second*5)
-		defer cancel()
-
 		dbUser, err := h.deps.Store.Users.CreateUser(ctx, params)
 		if err != nil {
 			if pgErr, ok := err.(*pgconn.PgError); ok {
 				// duplicate user creation error
 				if pgErr.Code == "23505" {
-					utils.BadRequestResponse(w, r, "email already in use", h.deps.Logger)
+					utils.BadRequestResponse(w, r, utils.ErrDuplicateEmail, h.deps.Logger)
 					return
 				}
 			}

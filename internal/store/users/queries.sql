@@ -23,3 +23,6 @@ FROM
     users
 WHERE
     public_id = $1;
+
+-- name: GetUserByEmail :one
+SELECT id FROM users WHERE email = $1;

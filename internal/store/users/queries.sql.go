@@ -97,3 +97,14 @@ func (q *Queries) GetUser(ctx context.Context, publicID string) (GetUserRow, err
 	)
 	return i, err
 }
+
+const getUserByEmail = `-- name: GetUserByEmail :one
+SELECT id FROM users WHERE email = $1
+`
+
+func (q *Queries) GetUserByEmail(ctx context.Context, email string) (int64, error) {
+	row := q.db.QueryRow(ctx, getUserByEmail, email)
+	var id int64
+	err := row.Scan(&id)
+	return id, err
+}
