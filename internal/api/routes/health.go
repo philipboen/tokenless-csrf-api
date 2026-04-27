@@ -7,7 +7,7 @@ import (
 )
 
 func RegisterHealthRoutes(r chi.Router, deps *shared.Dependencies, version string) {
-	handler := health.NewHandler(deps, version)
+	handler := health.NewHandler(deps.Logger, version)
 
 	r.Route("/health", func(r chi.Router) {
 		r.Get("/", handler.Get())

@@ -4,17 +4,17 @@ import (
 	"encoding/json"
 	"net/http"
 
-	"github.com/sandoxlabs99/api/internal/shared"
+	"go.uber.org/zap"
 )
 
 type Handler struct {
-	deps    *shared.Dependencies
+	logger  *zap.SugaredLogger
 	version string
 }
 
-func NewHandler(deps *shared.Dependencies, version string) *Handler {
+func NewHandler(logger *zap.SugaredLogger, version string) *Handler {
 	return &Handler{
-		deps:    deps,
+		logger:  logger,
 		version: version,
 	}
 }
@@ -35,7 +35,7 @@ func (h *Handler) Get() http.HandlerFunc {
 		}
 
 		if err := json.NewEncoder(w).Encode(res); err != nil {
-			h.deps.Logger.Errorw(
+			h.logger.Errorw(
 				"internal server error: health.Get()",
 				"method", r.Method,
 				"path", r.URL.Path,

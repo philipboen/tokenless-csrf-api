@@ -24,6 +24,9 @@ func main() {
 
 	if err := application.Start(ctx); err != nil {
 		application.Deps.Logger.Error("server encountered an error", zap.Error(err))
+		_ = application.Deps.Logger.Sync()
 		os.Exit(1)
 	}
+
+	_ = application.Deps.Logger.Sync()
 }

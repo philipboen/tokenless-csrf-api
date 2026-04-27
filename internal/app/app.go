@@ -27,7 +27,6 @@ type App struct {
 
 func New(version string, migrations fs.FS) *App {
 	logger := zap.Must(zap.NewProduction()).Sugar()
-	defer logger.Sync()
 
 	cfg, err := vars.Load()
 	if err != nil {
