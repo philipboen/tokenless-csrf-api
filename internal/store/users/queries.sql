@@ -24,5 +24,8 @@ FROM
 WHERE
     public_id = $1;
 
--- name: GetUserByEmail :one
+-- name: GetUserIDByEmail :one
 SELECT id FROM users WHERE email = $1;
+
+-- name: GetUserIDAndPasswordByEmail :one
+SELECT id, password FROM users WHERE email = $1;

@@ -13,5 +13,6 @@ func RegisterAuthRoutes(r chi.Router, deps *shared.Dependencies) {
 
 	r.Route("/auth", func(r chi.Router) {
 		r.Post("/register", handler.RegisterUser())
+		r.Post("/login", handler.SigninUser())
 	})
 }

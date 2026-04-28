@@ -51,12 +51,13 @@ func (h *Handler) RegisterUser() http.HandlerFunc {
 		var payload CreateUserRequest
 
 		if err := utils.ValidateJSONReq(w, r, &payload); err != nil {
-			utils.BadRequestResponse(w, r, err.Error(), h.logger)
+			message := "malformed payload"
+			utils.BadRequestResponse(w, r, err.Error(), &message, h.logger)
 			return
 		}
 
 		if err := h.validate.Struct(payload); err != nil {
-			utils.BadRequestResponse(w, r, utils.FormatValidationErrors(err), h.logger)
+			utils.BadRequestResponse(w, r, utils.FormatValidationErrors(err), nil, h.logger)
 			return
 		}
 
@@ -66,11 +67,11 @@ func (h *Handler) RegisterUser() http.HandlerFunc {
 		created, err := h.service.RegisterUser(ctx, serviceauth.RegisterParam(payload))
 		if err != nil {
 			if errors.Is(err, utils.ErrDuplicateEmail) {
-				utils.BadRequestResponse(w, r, utils.ErrDuplicateEmail.Error(), h.logger)
+				utils.BadRequestResponse(w, r, utils.ErrDuplicateEmail.Error(), nil, h.logger)
 				return
 			}
 			if pgErr, ok := err.(*pgconn.PgError); ok && pgErr.Code == "23505" {
-				utils.BadRequestResponse(w, r, utils.ErrDuplicateEmail.Error(), h.logger)
+				utils.BadRequestResponse(w, r, utils.ErrDuplicateEmail.Error(), nil, h.logger)
 				return
 			}
 			if !errors.Is(err, pgx.ErrNoRows) {
@@ -90,5 +91,42 @@ func (h *Handler) RegisterUser() http.HandlerFunc {
 			utils.InternalServerError(w, r, err.Error(), h.logger)
 			return
 		}
+	}
+}
+
+type SigninUserRequest struct {
+	Email    string `json:"email" validate:"required,email"`
+	Password string `json:"password" validate:"required"`
+}
+
+func (h *Handler) SigninUser() http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		var payload SigninUserRequest
+		if err := utils.ValidateJSONReq(w, r, &payload); err != nil {
+			message := "malformed payload"
+			utils.BadRequestResponse(w, r, err.Error(), &message, h.logger)
+			return
+		}
+
+		if err := h.validate.Struct(payload); err != nil {
+			utils.BadRequestResponse(w, r, utils.FormatValidationErrors(err), nil, h.logger)
+			return
+		}
+
+		ctx, cancel := context.WithTimeout(r.Context(), utils.QueryTimeoutDuration)
+		defer cancel()
+
+		err := h.service.SigninUser(ctx, serviceauth.SigninParam(payload))
+		if err != nil {
+			if errors.Is(err, utils.ErrInvalidCredentials) {
+				utils.UnAuthorizedErrorResponse(w, r, utils.ErrInvalidCredentials, h.logger)
+				return
+			}
+
+			utils.InternalServerError(w, r, err.Error(), h.logger)
+			return
+		}
+
+		w.WriteHeader(http.StatusNoContent)
 	}
 }

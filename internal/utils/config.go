@@ -6,6 +6,7 @@ import (
 )
 
 var (
-	QueryTimeoutDuration = time.Second * 5
-	ErrDuplicateEmail    = errors.New("email already in use")
+	QueryTimeoutDuration  = time.Second * 5
+	ErrDuplicateEmail     = errors.New("email already in use")
+	ErrInvalidCredentials = errors.New("invalid credentials")
 )

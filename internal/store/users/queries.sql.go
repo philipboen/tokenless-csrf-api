@@ -98,12 +98,28 @@ func (q *Queries) GetUser(ctx context.Context, publicID string) (GetUserRow, err
 	return i, err
 }
 
-const getUserByEmail = `-- name: GetUserByEmail :one
+const getUserIDAndPasswordByEmail = `-- name: GetUserIDAndPasswordByEmail :one
+SELECT id, password FROM users WHERE email = $1
+`
+
+type GetUserIDAndPasswordByEmailRow struct {
+	ID       int64
+	Password []byte
+}
+
+func (q *Queries) GetUserIDAndPasswordByEmail(ctx context.Context, email string) (GetUserIDAndPasswordByEmailRow, error) {
+	row := q.db.QueryRow(ctx, getUserIDAndPasswordByEmail, email)
+	var i GetUserIDAndPasswordByEmailRow
+	err := row.Scan(&i.ID, &i.Password)
+	return i, err
+}
+
+const getUserIDByEmail = `-- name: GetUserIDByEmail :one
 SELECT id FROM users WHERE email = $1
 `
 
-func (q *Queries) GetUserByEmail(ctx context.Context, email string) (int64, error) {
-	row := q.db.QueryRow(ctx, getUserByEmail, email)
+func (q *Queries) GetUserIDByEmail(ctx context.Context, email string) (int64, error) {
+	row := q.db.QueryRow(ctx, getUserIDByEmail, email)
 	var id int64
 	err := row.Scan(&id)
 	return id, err
