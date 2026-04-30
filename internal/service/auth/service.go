@@ -3,21 +3,38 @@ package auth
 import (
 	"context"
 	"errors"
+	"fmt"
+	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 	gonanoid "github.com/matoous/go-nanoid/v2"
-	authutils "github.com/sandoxlabs99/api/internal/auth"
+	"github.com/sandoxlabs99/api/internal/auth"
+	"github.com/sandoxlabs99/api/internal/auth/hasher"
+	"github.com/sandoxlabs99/api/internal/mailer"
 	"github.com/sandoxlabs99/api/internal/store/users"
 	"github.com/sandoxlabs99/api/internal/utils"
 )
 
 type Service struct {
-	users UserStore
+	users           UserStore
+	db              *pgxpool.Pool
+	hasher          hasher.Client
+	mailer          mailer.Client
+	verificationExp time.Duration
+	appName,
+	address string
 }
 
-func NewService(userStore UserStore) *Service {
+func NewService(userStore UserStore, db *pgxpool.Pool, hasher hasher.Client, mailer mailer.Client, verificationExp time.Duration, appName, address string) *Service {
 	return &Service{
-		users: userStore,
+		users:           userStore,
+		db:              db,
+		hasher:          hasher,
+		mailer:          mailer,
+		verificationExp: verificationExp,
+		appName:         appName,
+		address:         address,
 	}
 }
 
@@ -28,39 +45,90 @@ type RegisterParam struct {
 	Password  string
 }
 
-func (s *Service) RegisterUser(ctx context.Context, payload RegisterParam) (users.CreateUserRow, error) {
+type RegisterArgs struct {
+	UserDBID   int64
+	PublicID   string
+	LastName   string
+	VerifiedAt *time.Time
+}
+
+func (s *Service) RegisterUser(ctx context.Context, payload RegisterParam) (*RegisterArgs, error) {
+	var (
+		dbUser    users.CreateUserRow
+		tokenData *auth.Token
+	)
+
 	_, err := s.users.GetUserIDByEmail(ctx, payload.Email)
 	if err == nil {
-		return users.CreateUserRow{}, utils.ErrDuplicateEmail
+		return nil, utils.ErrDuplicateEmail
 	}
 	if !errors.Is(err, pgx.ErrNoRows) {
-		return users.CreateUserRow{}, err
+		return nil, err
 	}
 
-	passwordHash, err := authutils.Hash(payload.Password)
-	if err != nil {
-		return users.CreateUserRow{}, err
+	err = s.withTx(ctx, func(q *users.Queries) error {
+		passwordHash, err := s.hasher.Hash(payload.Password)
+		if err != nil {
+			return err
+		}
+
+		publicID, err := gonanoid.New()
+		if err != nil {
+			return err
+		}
+
+		dbUser, err = q.CreateUser(ctx, users.CreateUserParams{
+			PublicID:  publicID,
+			FirstName: payload.FirstName,
+			LastName:  payload.LastName,
+			Email:     payload.Email,
+			Password:  passwordHash,
+		})
+		if err != nil {
+			if utils.IsUniqueViolation(err) {
+				return utils.ErrDuplicateEmail
+			}
+			return err
+		}
+
+		tokenData, err = auth.GenerateToken()
+		if err != nil {
+			return err
+		}
+
+		if err := q.CreateVerification(ctx, users.CreateVerificationParams{
+			UserID:     dbUser.ID,
+			Identifier: tokenData.Selector,
+			Value:      tokenData.VerifierHash,
+			Type:       "email_verification",
+			ExpiresAt:  time.Now().Add(s.verificationExp),
+		}); err != nil {
+			return err
+		}
+
+		return nil
+	})
+
+	verificationURL := fmt.Sprintf("%s/auth/verify?token=%s", s.address, tokenData.URLReadyToken)
+
+	verificationData := mailer.EmailVerificationData{
+		UserName:        payload.FirstName,
+		VerificationURL: verificationURL,
 	}
 
-	publicID, err := gonanoid.New()
-	if err != nil {
-		return users.CreateUserRow{}, err
+	if err := s.mailer.SendEmailVerification(payload.Email, verificationData); err != nil {
+		if err := s.users.DeleteUserByID(ctx, dbUser.ID); err != nil {
+			return nil, err
+		}
+
+		return nil, err
 	}
 
-	var params = users.CreateUserParams{
-		PublicID:  publicID,
-		FirstName: payload.FirstName,
-		LastName:  payload.LastName,
-		Email:     payload.Email,
-		Password:  passwordHash,
-	}
-
-	dbUser, err := s.users.CreateUser(ctx, params)
-	if err != nil {
-		return users.CreateUserRow{}, err
-	}
-
-	return dbUser, err
+	return &RegisterArgs{
+		UserDBID: dbUser.ID,
+		PublicID: dbUser.PublicID,
+		LastName: dbUser.LastName,
+	}, err
 }
 
 type SigninParam struct {
@@ -78,7 +146,7 @@ func (s *Service) SigninUser(ctx context.Context, payload SigninParam) error {
 		return utils.ErrInvalidCredentials
 	}
 
-	passwordMatch, err := authutils.Validate(payload.Password, dbUser.Password)
+	passwordMatch, err := s.hasher.Validate(payload.Password, dbUser.Password)
 	if err != nil {
 		return err
 	}
@@ -88,4 +156,20 @@ func (s *Service) SigninUser(ctx context.Context, payload SigninParam) error {
 	}
 
 	return nil
+}
+
+func (s *Service) withTx(ctx context.Context, fn func(q *users.Queries) error) error {
+	tx, err := s.db.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx)
+
+	q := s.users.WithTx(tx)
+
+	if err := fn(q); err != nil {
+		return err
+	}
+
+	return tx.Commit(ctx)
 }

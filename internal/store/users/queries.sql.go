@@ -8,6 +8,8 @@ package users
 import (
 	"context"
 	"time"
+
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 const createUser = `-- name: CreateUser :one
@@ -16,10 +18,10 @@ INSERT INTO
 VALUES
     ($1, $2, $3, $4, $5) 
 RETURNING
+    id,
     public_id,
-    is_verified,
-    created_at,
-    updated_at
+    last_name,
+    verified_at
 `
 
 type CreateUserParams struct {
@@ -31,10 +33,10 @@ type CreateUserParams struct {
 }
 
 type CreateUserRow struct {
+	ID         int64
 	PublicID   string
-	IsVerified bool
-	CreatedAt  time.Time
-	UpdatedAt  time.Time
+	LastName   string
+	VerifiedAt pgtype.Timestamptz
 }
 
 func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (CreateUserRow, error) {
@@ -47,12 +49,45 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (CreateU
 	)
 	var i CreateUserRow
 	err := row.Scan(
+		&i.ID,
 		&i.PublicID,
-		&i.IsVerified,
-		&i.CreatedAt,
-		&i.UpdatedAt,
+		&i.LastName,
+		&i.VerifiedAt,
 	)
 	return i, err
+}
+
+const createVerification = `-- name: CreateVerification :exec
+INSERT INTO verification (user_id, identifier, value, type, expires_at)
+VALUES ($1, $2, $3, $4, $5)
+`
+
+type CreateVerificationParams struct {
+	UserID     int64
+	Identifier string
+	Value      []byte
+	Type       string
+	ExpiresAt  time.Time
+}
+
+func (q *Queries) CreateVerification(ctx context.Context, arg CreateVerificationParams) error {
+	_, err := q.db.Exec(ctx, createVerification,
+		arg.UserID,
+		arg.Identifier,
+		arg.Value,
+		arg.Type,
+		arg.ExpiresAt,
+	)
+	return err
+}
+
+const deleteUserByID = `-- name: DeleteUserByID :exec
+DELETE FROM users WHERE id = $1
+`
+
+func (q *Queries) DeleteUserByID(ctx context.Context, id int64) error {
+	_, err := q.db.Exec(ctx, deleteUserByID, id)
+	return err
 }
 
 const getUser = `-- name: GetUser :one
@@ -62,7 +97,7 @@ SELECT
     first_name,
     last_name,
     email,
-    is_verified,
+    verified_at,
     created_at,
     updated_at
 FROM
@@ -77,7 +112,7 @@ type GetUserRow struct {
 	FirstName  string
 	LastName   string
 	Email      string
-	IsVerified bool
+	VerifiedAt pgtype.Timestamptz
 	CreatedAt  time.Time
 	UpdatedAt  time.Time
 }
@@ -91,7 +126,7 @@ func (q *Queries) GetUser(ctx context.Context, publicID string) (GetUserRow, err
 		&i.FirstName,
 		&i.LastName,
 		&i.Email,
-		&i.IsVerified,
+		&i.VerifiedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)

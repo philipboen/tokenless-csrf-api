@@ -9,6 +9,7 @@ require (
 	github.com/jackc/pgx/v5 v5.9.2
 	github.com/joho/godotenv v1.5.1
 	github.com/matoous/go-nanoid/v2 v2.1.0
+	github.com/resend/resend-go/v3 v3.6.0
 	go.uber.org/zap v1.27.1
 	golang.org/x/crypto v0.50.0
 )

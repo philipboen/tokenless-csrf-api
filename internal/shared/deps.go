@@ -2,12 +2,18 @@ package shared
 
 import (
 	"github.com/go-playground/validator/v10"
+	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/sandoxlabs99/api/internal/auth/hasher"
+	"github.com/sandoxlabs99/api/internal/mailer"
 	"github.com/sandoxlabs99/api/internal/store"
 	"go.uber.org/zap"
 )
 
 type Dependencies struct {
 	Logger   *zap.SugaredLogger
+	DB       *pgxpool.Pool
 	Store    *store.Store
 	Validate *validator.Validate
+	Mailer   mailer.Client
+	Hasher   hasher.Client
 }

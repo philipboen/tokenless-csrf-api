@@ -10,7 +10,9 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/go-playground/validator/v10"
+	"github.com/sandoxlabs99/api/internal/auth/hasher"
 	"github.com/sandoxlabs99/api/internal/db"
+	"github.com/sandoxlabs99/api/internal/mailer"
 	"github.com/sandoxlabs99/api/internal/shared"
 	"github.com/sandoxlabs99/api/internal/store"
 	"github.com/sandoxlabs99/api/internal/vars"
@@ -35,9 +37,21 @@ func New(version string, migrations fs.FS) *App {
 
 	validate := validator.New(validator.WithRequiredStructEnabled())
 
+	resendClient, err := mailer.NewResendClient(cfg.MailCfg.FromEmail, cfg.MailCfg.ApiKey, cfg.MailCfg.TemplateFile, cfg.AppName, cfg.MailCfg.VerificationExpFormatted, cfg.MailCfg.MaxRetries, logger)
+	if err != nil {
+		logger.Fatalf("invalid resend client config: %v", err)
+	}
+
+	scryptClient, err := hasher.NewScryptHasher(cfg.ScryptCfg.N, cfg.ScryptCfg.R, cfg.ScryptCfg.P, cfg.ScryptCfg.KeyLen, cfg.ScryptCfg.SaltLen)
+	if err != nil {
+		logger.Fatalf("invalid scrypt hashing config: %v", err)
+	}
+
 	deps := &shared.Dependencies{
 		Logger:   logger,
 		Validate: validate,
+		Mailer:   resendClient,
+		Hasher:   scryptClient,
 	}
 
 	r := chi.NewRouter()
@@ -58,6 +72,8 @@ func (a *App) Start(ctx context.Context) error {
 	if err != nil {
 		a.Deps.Logger.Fatalf("failed to connect to DB: %v", err)
 	}
+
+	a.Deps.DB = pool
 
 	a.Deps.Store = store.NewStore(pool)
 

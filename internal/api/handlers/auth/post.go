@@ -4,11 +4,11 @@ import (
 	"context"
 	"errors"
 	"net/http"
-	"time"
 
 	"github.com/go-playground/validator/v10"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/sandoxlabs99/api/internal/mailer"
 	serviceauth "github.com/sandoxlabs99/api/internal/service/auth"
 	"github.com/sandoxlabs99/api/internal/utils"
 	"go.uber.org/zap"
@@ -18,6 +18,7 @@ type Handler struct {
 	logger   *zap.SugaredLogger
 	validate *validator.Validate
 	service  *serviceauth.Service
+	mailer   mailer.Client
 }
 
 func NewHandler(
@@ -40,10 +41,8 @@ type CreateUserRequest struct {
 }
 
 type CreateUserResponse struct {
-	PublicID   string    `json:"id"`
-	IsVerified bool      `json:"isVerified"`
-	CreatedAt  time.Time `json:"createdAt"`
-	UpdatedAt  time.Time `json:"updatedAt"`
+	PublicID string `json:"id"`
+	LastName string `json:"surname"`
 }
 
 func (h *Handler) RegisterUser() http.HandlerFunc {
@@ -81,10 +80,8 @@ func (h *Handler) RegisterUser() http.HandlerFunc {
 		}
 
 		responseUser := CreateUserResponse{
-			PublicID:   created.PublicID,
-			IsVerified: created.IsVerified,
-			CreatedAt:  created.CreatedAt,
-			UpdatedAt:  created.UpdatedAt,
+			PublicID: created.PublicID,
+			LastName: created.LastName,
 		}
 
 		if err := utils.JSONResponse(w, http.StatusCreated, responseUser); err != nil {

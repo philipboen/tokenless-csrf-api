@@ -2,12 +2,12 @@ version: "2"
 overrides:
   go:
     overrides:
-      - db_type: "pg_catalog.timestamptz"
+      - db_type: "timestamptz"
         engine: "postgresql"
         go_type:
           import: "time"
           type: "Time"
-      
+
 sql:
   - engine: "postgresql"
     schema: "./migrations"

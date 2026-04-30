@@ -5,10 +5,11 @@ import (
 	"github.com/sandoxlabs99/api/internal/api/handlers/auth"
 	serviceauth "github.com/sandoxlabs99/api/internal/service/auth"
 	"github.com/sandoxlabs99/api/internal/shared"
+	"github.com/sandoxlabs99/api/internal/vars"
 )
 
-func RegisterAuthRoutes(r chi.Router, deps *shared.Dependencies) {
-	authsvc := serviceauth.NewService(deps.Store.Users)
+func RegisterAuthRoutes(r chi.Router, deps *shared.Dependencies, cfg *vars.Config) {
+	authsvc := serviceauth.NewService(deps.Store.Users, deps.DB, deps.Hasher, deps.Mailer, cfg.MailCfg.VerificationExp, cfg.AppName, cfg.ApiAddress)
 	handler := auth.NewHandler(deps.Logger, deps.Validate, authsvc)
 
 	r.Route("/auth", func(r chi.Router) {

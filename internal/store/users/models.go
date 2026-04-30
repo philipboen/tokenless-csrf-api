@@ -6,6 +6,8 @@ package users
 
 import (
 	"time"
+
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 type User struct {
@@ -15,7 +17,17 @@ type User struct {
 	LastName   string
 	Email      string
 	Password   []byte
-	IsVerified bool
+	VerifiedAt pgtype.Timestamptz
 	CreatedAt  time.Time
 	UpdatedAt  time.Time
+}
+
+type Verification struct {
+	ID         int64
+	UserID     int64
+	Identifier string
+	Value      []byte
+	Type       string
+	ExpiresAt  time.Time
+	CreatedAt  time.Time
 }

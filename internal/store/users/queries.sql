@@ -4,10 +4,10 @@ INSERT INTO
 VALUES
     ($1, $2, $3, $4, $5) 
 RETURNING
+    id,
     public_id,
-    is_verified,
-    created_at,
-    updated_at;
+    last_name,
+    verified_at;
 
 -- name: GetUser :one
 SELECT
@@ -16,7 +16,7 @@ SELECT
     first_name,
     last_name,
     email,
-    is_verified,
+    verified_at,
     created_at,
     updated_at
 FROM
@@ -29,3 +29,10 @@ SELECT id FROM users WHERE email = $1;
 
 -- name: GetUserIDAndPasswordByEmail :one
 SELECT id, password FROM users WHERE email = $1;
+
+-- name: DeleteUserByID :exec
+DELETE FROM users WHERE id = $1;
+
+-- name: CreateVerification :exec
+INSERT INTO verification (user_id, identifier, value, type, expires_at)
+VALUES ($1, $2, $3, $4, $5);

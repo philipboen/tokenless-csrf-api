@@ -13,8 +13,8 @@ func (a *App) registerRoutes() {
 	a.Router.Use(middleware.Logger)
 	a.Router.Use(middleware.Recoverer)
 
-	a.Router.Route("/api/v1", func(r chi.Router) {
+	a.Router.Route(a.Config.ApiVersion, func(r chi.Router) {
 		routes.RegisterHealthRoutes(r, a.Deps, a.Version)
-		routes.RegisterAuthRoutes(r, a.Deps)
+		routes.RegisterAuthRoutes(r, a.Deps, a.Config)
 	})
 }

@@ -5,7 +5,7 @@ CREATE TABLE IF NOT EXISTS users (
     last_name varchar(255) NOT NULL,
     email text UNIQUE NOT NULL,
     password bytea NOT NULL,
-    is_verified boolean DEFAULT false NOT NULL,
-    created_at timestamp with time zone NOT NULL DEFAULT now(),
-    updated_at timestamp with time zone NOT NULL DEFAULT now()
+    verified_at timestamptz NULL,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    updated_at timestamptz NOT NULL DEFAULT now()
 );
