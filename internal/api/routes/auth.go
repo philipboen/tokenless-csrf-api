@@ -21,5 +21,9 @@ func RegisterAuthRoutes(r chi.Router, deps *shared.Dependencies, cfg *vars.Confi
 	r.Route("/auth", func(r chi.Router) {
 		r.Post("/register", handler.RegisterUser())
 		r.Post("/login", handler.SigninUser())
+		r.Route("/verify-email", func(r chi.Router) {
+			r.Get("/activate", handler.VerifyEmail())
+			r.Post("/resend", handler.ResendVerification())
+		})
 	})
 }

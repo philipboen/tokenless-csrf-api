@@ -2,6 +2,8 @@ package auth
 
 import (
 	"context"
+	"crypto/sha256"
+	"crypto/subtle"
 	"errors"
 	"fmt"
 	"time"
@@ -69,7 +71,7 @@ type RegisterArgs struct {
 func (s *Service) RegisterUser(ctx context.Context, payload RegisterParam) (*RegisterArgs, error) {
 	// Fail fast on email already exists before touching the transaction.
 	// The unique constraint inside the transaction handles the rare concurrent case.
-	_, err := s.users.GetUserIDByEmail(ctx, payload.Email)
+	_, err := s.users.GetUserByEmail(ctx, payload.Email)
 	if err == nil {
 		return nil, utils.ErrDuplicateEmail
 	}
@@ -124,7 +126,7 @@ func (s *Service) RegisterUser(ctx context.Context, payload RegisterParam) (*Reg
 	}
 
 	// After transaction committed successfully.
-	verificationURL := fmt.Sprintf("%s/auth/verify?token=%s", s.address, tokenData.URLReadyToken)
+	verificationURL := fmt.Sprintf("%s/auth/verify-email/activate?token=%s", s.address, tokenData.URLReadyToken)
 
 	verificationData := mailer.EmailVerificationData{
 		UserName:        payload.FirstName,
@@ -150,24 +152,112 @@ type SigninParam struct {
 	Password string
 }
 
+func (s *Service) VerifyEmail(ctx context.Context, token string) error {
+	selector, verifier, err := auth.DecodeToken(token)
+	if err != nil {
+		return utils.ErrInvalidToken
+	}
+
+	record, err := s.users.GetVerificationByIdentifier(ctx, selector)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return utils.ErrInvalidToken
+		}
+		return err
+	}
+
+	// check expiry
+	if time.Now().After(record.ExpiresAt) {
+		return utils.ErrTokenExpired
+	}
+
+	// verify hash
+	hash := sha256.Sum256(verifier)
+	if subtle.ConstantTimeCompare(hash[:], record.Value) != 1 {
+		return utils.ErrInvalidToken
+	}
+
+	// mark user verified + delete token
+	return s.withTx(ctx, func(q *users.Queries) error {
+		if err := q.MarkUserVerified(ctx, record.UserID); err != nil {
+			return err
+		}
+
+		return q.DeleteVerificationByUserID(ctx, record.UserID)
+	})
+}
+
 func (s *Service) SigninUser(ctx context.Context, payload SigninParam) error {
-	dbUser, err := s.users.GetUserIDAndPasswordByEmail(ctx, payload.Email)
+	dbUser, err := s.users.GetUserAndPasswordByEmail(ctx, payload.Email)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return utils.ErrInvalidCredentials
+		}
+		return err
+	}
+
+	match, err := s.hasher.Validate(payload.Password, dbUser.Password)
+	if err != nil {
+		return err
+	}
+	if !match {
+		return utils.ErrInvalidCredentials
+	}
+
+	if !dbUser.VerifiedAt.Valid {
+		return utils.ErrEmailNotVerified
+	}
+
+	return nil
+}
+
+func (s *Service) ResendVerification(ctx context.Context, email string) error {
+	user, err := s.users.GetUserByEmail(ctx, email)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil
+		}
+		return err
+	}
+
+	if user.VerifiedAt.Valid {
+		return nil
+	}
+
+	var tokenData *auth.Token
+
+	err = s.withTx(ctx, func(q *users.Queries) error {
+		// optional: clean old tokens
+		if err := q.DeleteVerificationByUserID(ctx, user.ID); err != nil {
+			return err
+		}
+
+		tokenData, err = auth.GenerateToken()
+		if err != nil {
+			return err
+		}
+
+		return q.CreateVerification(ctx, users.CreateVerificationParams{
+			UserID:     user.ID,
+			Identifier: tokenData.Selector,
+			Value:      tokenData.VerifierHash,
+			Type:       "email_verification",
+			ExpiresAt:  time.Now().Add(s.verificationExp),
+		})
+	})
 	if err != nil {
 		return err
 	}
 
-	if errors.Is(err, pgx.ErrNoRows) {
-		return utils.ErrInvalidCredentials
-	}
-
-	passwordMatch, err := s.hasher.Validate(payload.Password, dbUser.Password)
-	if err != nil {
-		return err
-	}
-
-	if !passwordMatch {
-		return utils.ErrInvalidCredentials
-	}
+	s.mailWorker.Enqueue(mailer.Job{
+		To: email,
+		Send: func(ctx context.Context, m mailer.Client) error {
+			return m.SendEmailVerification(ctx, email, mailer.EmailVerificationData{
+				UserName:        user.FirstName,
+				VerificationURL: fmt.Sprintf("%s/auth/verify-email/activate?token=%s", s.address, tokenData.URLReadyToken),
+			})
+		},
+	})
 
 	return nil
 }

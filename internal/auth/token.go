@@ -4,6 +4,8 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base64"
+	"errors"
+	"strings"
 
 	gonanoid "github.com/matoous/go-nanoid/v2"
 )
@@ -36,4 +38,23 @@ func GenerateToken() (*Token, error) {
 		VerifierHash:  hash[:],
 		URLReadyToken: UrlReadyToken,
 	}, nil
+}
+
+func DecodeToken(encoded string) (selector string, verifier []byte, err error) {
+	raw, err := base64.RawURLEncoding.DecodeString(encoded)
+	if err != nil {
+		return "", nil, err
+	}
+
+	parts := strings.Split(string(raw), ":")
+	if len(parts) != 2 {
+		return "", nil, errors.New("invalid token format")
+	}
+
+	verifierBytes, err := base64.RawURLEncoding.DecodeString(parts[1])
+	if err != nil {
+		return "", nil, err
+	}
+
+	return parts[0], verifierBytes, nil
 }

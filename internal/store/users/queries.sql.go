@@ -20,8 +20,7 @@ VALUES
 RETURNING
     id,
     public_id,
-    last_name,
-    verified_at
+    last_name
 `
 
 type CreateUserParams struct {
@@ -33,10 +32,9 @@ type CreateUserParams struct {
 }
 
 type CreateUserRow struct {
-	ID         int64
-	PublicID   string
-	LastName   string
-	VerifiedAt pgtype.Timestamptz
+	ID       int64
+	PublicID string
+	LastName string
 }
 
 func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (CreateUserRow, error) {
@@ -48,12 +46,7 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (CreateU
 		arg.Password,
 	)
 	var i CreateUserRow
-	err := row.Scan(
-		&i.ID,
-		&i.PublicID,
-		&i.LastName,
-		&i.VerifiedAt,
-	)
+	err := row.Scan(&i.ID, &i.PublicID, &i.LastName)
 	return i, err
 }
 
@@ -90,6 +83,15 @@ func (q *Queries) DeleteUserByID(ctx context.Context, id int64) error {
 	return err
 }
 
+const deleteVerificationByUserID = `-- name: DeleteVerificationByUserID :exec
+DELETE FROM verification WHERE user_id = $1
+`
+
+func (q *Queries) DeleteVerificationByUserID(ctx context.Context, userID int64) error {
+	_, err := q.db.Exec(ctx, deleteVerificationByUserID, userID)
+	return err
+}
+
 const getUser = `-- name: GetUser :one
 SELECT
     id,
@@ -104,6 +106,7 @@ FROM
     users
 WHERE
     public_id = $1
+LIMIT 1
 `
 
 type GetUserRow struct {
@@ -133,29 +136,101 @@ func (q *Queries) GetUser(ctx context.Context, publicID string) (GetUserRow, err
 	return i, err
 }
 
-const getUserIDAndPasswordByEmail = `-- name: GetUserIDAndPasswordByEmail :one
-SELECT id, password FROM users WHERE email = $1
+const getUserAndPasswordByEmail = `-- name: GetUserAndPasswordByEmail :one
+SELECT id, public_id, first_name, last_name, email, password, verified_at, created_at, updated_at FROM users 
+WHERE email = $1
+LIMIT 1
 `
 
-type GetUserIDAndPasswordByEmailRow struct {
-	ID       int64
-	Password []byte
-}
-
-func (q *Queries) GetUserIDAndPasswordByEmail(ctx context.Context, email string) (GetUserIDAndPasswordByEmailRow, error) {
-	row := q.db.QueryRow(ctx, getUserIDAndPasswordByEmail, email)
-	var i GetUserIDAndPasswordByEmailRow
-	err := row.Scan(&i.ID, &i.Password)
+func (q *Queries) GetUserAndPasswordByEmail(ctx context.Context, email string) (User, error) {
+	row := q.db.QueryRow(ctx, getUserAndPasswordByEmail, email)
+	var i User
+	err := row.Scan(
+		&i.ID,
+		&i.PublicID,
+		&i.FirstName,
+		&i.LastName,
+		&i.Email,
+		&i.Password,
+		&i.VerifiedAt,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
 	return i, err
 }
 
-const getUserIDByEmail = `-- name: GetUserIDByEmail :one
-SELECT id FROM users WHERE email = $1
+const getUserByEmail = `-- name: GetUserByEmail :one
+SELECT 
+    id,
+    public_id,
+    first_name,
+    last_name,
+    email,
+    verified_at,
+    created_at,
+    updated_at 
+FROM users 
+WHERE email = $1
+LIMIT 1
 `
 
-func (q *Queries) GetUserIDByEmail(ctx context.Context, email string) (int64, error) {
-	row := q.db.QueryRow(ctx, getUserIDByEmail, email)
-	var id int64
-	err := row.Scan(&id)
-	return id, err
+type GetUserByEmailRow struct {
+	ID         int64
+	PublicID   string
+	FirstName  string
+	LastName   string
+	Email      string
+	VerifiedAt pgtype.Timestamptz
+	CreatedAt  time.Time
+	UpdatedAt  time.Time
+}
+
+func (q *Queries) GetUserByEmail(ctx context.Context, email string) (GetUserByEmailRow, error) {
+	row := q.db.QueryRow(ctx, getUserByEmail, email)
+	var i GetUserByEmailRow
+	err := row.Scan(
+		&i.ID,
+		&i.PublicID,
+		&i.FirstName,
+		&i.LastName,
+		&i.Email,
+		&i.VerifiedAt,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const getVerificationByIdentifier = `-- name: GetVerificationByIdentifier :one
+SELECT id, user_id, identifier, value, type, expires_at, created_at
+FROM verification 
+WHERE identifier = $1
+LIMIT 1
+`
+
+func (q *Queries) GetVerificationByIdentifier(ctx context.Context, identifier string) (Verification, error) {
+	row := q.db.QueryRow(ctx, getVerificationByIdentifier, identifier)
+	var i Verification
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.Identifier,
+		&i.Value,
+		&i.Type,
+		&i.ExpiresAt,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
+const markUserVerified = `-- name: MarkUserVerified :exec
+UPDATE users
+SET
+    verified_at = now()
+WHERE id = $1
+`
+
+func (q *Queries) MarkUserVerified(ctx context.Context, id int64) error {
+	_, err := q.db.Exec(ctx, markUserVerified, id)
+	return err
 }
