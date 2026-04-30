@@ -21,20 +21,35 @@ type Service struct {
 	db              *pgxpool.Pool
 	hasher          hasher.Client
 	mailer          mailer.Client
+	mailWorker      *mailer.Worker
 	verificationExp time.Duration
 	appName,
 	address string
 }
 
-func NewService(userStore UserStore, db *pgxpool.Pool, hasher hasher.Client, mailer mailer.Client, verificationExp time.Duration, appName, address string) *Service {
+type Config struct {
+	VerificationExp time.Duration
+	AppName         string
+	Address         string
+}
+
+func NewService(
+	userStore UserStore,
+	db *pgxpool.Pool,
+	hasher hasher.Client,
+	mailer mailer.Client,
+	mailWorker *mailer.Worker,
+	cfg Config,
+) *Service {
 	return &Service{
 		users:           userStore,
 		db:              db,
 		hasher:          hasher,
 		mailer:          mailer,
-		verificationExp: verificationExp,
-		appName:         appName,
-		address:         address,
+		mailWorker:      mailWorker,
+		verificationExp: cfg.VerificationExp,
+		appName:         cfg.AppName,
+		address:         cfg.Address,
 	}
 }
 
@@ -46,15 +61,14 @@ type RegisterParam struct {
 }
 
 type RegisterArgs struct {
-	UserDBID   int64
-	PublicID   string
-	LastName   string
-	VerifiedAt *time.Time
+	UserDBID int64
+	PublicID string
+	LastName string
 }
 
 func (s *Service) RegisterUser(ctx context.Context, payload RegisterParam) (*RegisterArgs, error) {
-	var dbUser users.CreateUserRow
-
+	// Fail fast on email already exists before touching the transaction.
+	// The unique constraint inside the transaction handles the rare concurrent case.
 	_, err := s.users.GetUserIDByEmail(ctx, payload.Email)
 	if err == nil {
 		return nil, utils.ErrDuplicateEmail
@@ -63,7 +77,12 @@ func (s *Service) RegisterUser(ctx context.Context, payload RegisterParam) (*Reg
 		return nil, err
 	}
 
-	err = s.withTx(ctx, func(q *users.Queries) error {
+	var (
+		dbUser    users.CreateUserRow
+		tokenData *auth.Token
+	)
+
+	if err = s.withTx(ctx, func(q *users.Queries) error {
 		passwordHash, err := s.hasher.Hash(payload.Password)
 		if err != nil {
 			return err
@@ -88,44 +107,42 @@ func (s *Service) RegisterUser(ctx context.Context, payload RegisterParam) (*Reg
 			return err
 		}
 
-		tokenData, err := auth.GenerateToken()
+		tokenData, err = auth.GenerateToken()
 		if err != nil {
 			return err
 		}
 
-		if err := q.CreateVerification(ctx, users.CreateVerificationParams{
+		return q.CreateVerification(ctx, users.CreateVerificationParams{
 			UserID:     dbUser.ID,
 			Identifier: tokenData.Selector,
 			Value:      tokenData.VerifierHash,
 			Type:       "email_verification",
 			ExpiresAt:  time.Now().Add(s.verificationExp),
-		}); err != nil {
-			return err
-		}
+		})
+	}); err != nil {
+		return nil, err
+	}
 
-		verificationURL := fmt.Sprintf("%s/auth/verify?token=%s", s.address, tokenData.URLReadyToken)
+	// After transaction committed successfully.
+	verificationURL := fmt.Sprintf("%s/auth/verify?token=%s", s.address, tokenData.URLReadyToken)
 
-		verificationData := mailer.EmailVerificationData{
-			UserName:        payload.FirstName,
-			VerificationURL: verificationURL,
-		}
+	verificationData := mailer.EmailVerificationData{
+		UserName:        payload.FirstName,
+		VerificationURL: verificationURL,
+	}
 
-		if err := s.mailer.SendEmailVerification(payload.Email, verificationData); err != nil {
-			if err := s.users.DeleteUserByID(ctx, dbUser.ID); err != nil {
-				return err
-			}
-
-			return err
-		}
-
-		return nil
+	s.mailWorker.Enqueue(mailer.Job{
+		To: payload.Email,
+		Send: func(ctx context.Context, m mailer.Client) error {
+			return m.SendEmailVerification(ctx, payload.Email, verificationData)
+		},
 	})
 
 	return &RegisterArgs{
 		UserDBID: dbUser.ID,
 		PublicID: dbUser.PublicID,
 		LastName: dbUser.LastName,
-	}, err
+	}, nil
 }
 
 type SigninParam struct {

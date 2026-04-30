@@ -14,9 +14,10 @@ type Config struct {
 	ApiVersion,
 	ApiAddress,
 	AppName string
-	PoolCfg   PoolCfg
-	MailCfg   ResendMailCfg
-	ScryptCfg ScryptCfg
+	PoolCfg       PoolCfg
+	MailCfg       ResendMailCfg
+	MailWorkerCfg MailWorkerCfg
+	ScryptCfg     ScryptCfg
 }
 
 type PoolCfg struct {
@@ -32,7 +33,13 @@ type ResendMailCfg struct {
 	FromEmail,
 	ApiKey,
 	TemplateFile string
-	MaxRetries int
+}
+
+type MailWorkerCfg struct {
+	MaxRetries,
+	BufferSize,
+	WorkerCount int
+	PerAttemptTimeout time.Duration
 }
 
 type ScryptCfg struct {
@@ -96,7 +103,12 @@ func Load() (*Config, error) {
 			FromEmail:                env.GetString("FROM_EMAIL", "Acme <onboarding@resend.dev>"),
 			ApiKey:                   env.GetString("RESEND_API_KEY", ""),
 			TemplateFile:             env.GetString("TEMPLATE_FILE", "email_verification.html"),
-			MaxRetries:               3,
+		},
+		MailWorkerCfg: MailWorkerCfg{
+			MaxRetries:        3,
+			BufferSize:        100,
+			WorkerCount:       5,
+			PerAttemptTimeout: 30 * time.Second,
 		},
 		ScryptCfg: ScryptCfg{
 			N:       SCRYPT_N,

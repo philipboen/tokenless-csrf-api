@@ -37,7 +37,7 @@ func New(version string, migrations fs.FS) *App {
 
 	validate := validator.New(validator.WithRequiredStructEnabled())
 
-	resendClient, err := mailer.NewResendClient(cfg.MailCfg.FromEmail, cfg.MailCfg.ApiKey, cfg.MailCfg.TemplateFile, cfg.AppName, cfg.MailCfg.VerificationExpFormatted, cfg.MailCfg.MaxRetries, logger)
+	resendClient, err := mailer.NewResendClient(cfg.MailCfg.FromEmail, cfg.MailCfg.ApiKey, cfg.MailCfg.TemplateFile, cfg.AppName, cfg.MailCfg.VerificationExpFormatted, logger)
 	if err != nil {
 		logger.Fatalf("invalid resend client config: %v", err)
 	}
@@ -47,11 +47,14 @@ func New(version string, migrations fs.FS) *App {
 		logger.Fatalf("invalid scrypt hashing config: %v", err)
 	}
 
+	mailWorker := mailer.NewWorker(cfg.MailWorkerCfg.BufferSize, cfg.MailWorkerCfg.WorkerCount, cfg.MailWorkerCfg.MaxRetries, cfg.MailWorkerCfg.PerAttemptTimeout, resendClient, logger)
+
 	deps := &shared.Dependencies{
-		Logger:   logger,
-		Validate: validate,
-		Mailer:   resendClient,
-		Hasher:   scryptClient,
+		Logger:       logger,
+		Validate:     validate,
+		Mailer:       resendClient,
+		MailerWorker: mailWorker,
+		Hasher:       scryptClient,
 	}
 
 	r := chi.NewRouter()

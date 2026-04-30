@@ -9,7 +9,13 @@ import (
 )
 
 func RegisterAuthRoutes(r chi.Router, deps *shared.Dependencies, cfg *vars.Config) {
-	authsvc := serviceauth.NewService(deps.Store.Users, deps.DB, deps.Hasher, deps.Mailer, cfg.MailCfg.VerificationExp, cfg.AppName, cfg.ApiAddress)
+	authsvc := serviceauth.NewService(
+		deps.Store.Users, deps.DB, deps.Hasher, deps.Mailer,
+		deps.MailerWorker, serviceauth.Config{
+			VerificationExp: cfg.MailCfg.VerificationExp,
+			AppName:         cfg.AppName,
+			Address:         cfg.ApiAddress,
+		})
 	handler := auth.NewHandler(deps.Logger, deps.Validate, authsvc)
 
 	r.Route("/auth", func(r chi.Router) {

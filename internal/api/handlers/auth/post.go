@@ -6,9 +6,6 @@ import (
 	"net/http"
 
 	"github.com/go-playground/validator/v10"
-	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgconn"
-	"github.com/sandoxlabs99/api/internal/mailer"
 	serviceauth "github.com/sandoxlabs99/api/internal/service/auth"
 	"github.com/sandoxlabs99/api/internal/utils"
 	"go.uber.org/zap"
@@ -18,7 +15,6 @@ type Handler struct {
 	logger   *zap.SugaredLogger
 	validate *validator.Validate
 	service  *serviceauth.Service
-	mailer   mailer.Client
 }
 
 func NewHandler(
@@ -37,7 +33,7 @@ type CreateUserRequest struct {
 	FirstName string `json:"firstName" validate:"required"`
 	LastName  string `json:"lastName" validate:"required"`
 	Email     string `json:"email" validate:"required,email"`
-	Password  string `json:"password" validate:"required,min=3,max=72"`
+	Password  string `json:"password" validate:"required,min=8,max=72"`
 }
 
 type CreateUserResponse struct {
@@ -63,28 +59,27 @@ func (h *Handler) RegisterUser() http.HandlerFunc {
 		ctx, cancel := context.WithTimeout(r.Context(), utils.QueryTimeoutDuration)
 		defer cancel()
 
-		created, err := h.service.RegisterUser(ctx, serviceauth.RegisterParam(payload))
+		created, err := h.service.RegisterUser(ctx, serviceauth.RegisterParam{
+			FirstName: payload.FirstName,
+			LastName:  payload.LastName,
+			Email:     payload.Email,
+			Password:  payload.Password,
+		})
+
 		if err != nil {
-			if errors.Is(err, utils.ErrDuplicateEmail) {
-				utils.BadRequestResponse(w, r, utils.ErrDuplicateEmail.Error(), nil, h.logger)
-				return
-			}
-			if pgErr, ok := err.(*pgconn.PgError); ok && pgErr.Code == "23505" {
-				utils.BadRequestResponse(w, r, utils.ErrDuplicateEmail.Error(), nil, h.logger)
-				return
-			}
-			if !errors.Is(err, pgx.ErrNoRows) {
+			switch {
+			case errors.Is(err, utils.ErrDuplicateEmail):
+				utils.BadRequestResponse(w, r, err.Error(), nil, h.logger)
+			default:
 				utils.InternalServerError(w, r, err.Error(), h.logger)
-				return
 			}
+			return
 		}
 
-		responseUser := CreateUserResponse{
+		if err := utils.JSONResponse(w, http.StatusCreated, CreateUserResponse{
 			PublicID: created.PublicID,
 			LastName: created.LastName,
-		}
-
-		if err := utils.JSONResponse(w, http.StatusCreated, responseUser); err != nil {
+		}); err != nil {
 			utils.InternalServerError(w, r, err.Error(), h.logger)
 			return
 		}

@@ -10,10 +10,11 @@ import (
 )
 
 type Dependencies struct {
-	Logger   *zap.SugaredLogger
-	DB       *pgxpool.Pool
-	Store    *store.Store
-	Validate *validator.Validate
-	Mailer   mailer.Client
-	Hasher   hasher.Client
+	Logger       *zap.SugaredLogger
+	DB           *pgxpool.Pool
+	Store        *store.Store
+	Validate     *validator.Validate
+	Mailer       mailer.Client
+	MailerWorker *mailer.Worker
+	Hasher       hasher.Client
 }
