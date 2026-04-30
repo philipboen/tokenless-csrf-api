@@ -53,10 +53,7 @@ type RegisterArgs struct {
 }
 
 func (s *Service) RegisterUser(ctx context.Context, payload RegisterParam) (*RegisterArgs, error) {
-	var (
-		dbUser    users.CreateUserRow
-		tokenData *auth.Token
-	)
+	var dbUser users.CreateUserRow
 
 	_, err := s.users.GetUserIDByEmail(ctx, payload.Email)
 	if err == nil {
@@ -91,7 +88,7 @@ func (s *Service) RegisterUser(ctx context.Context, payload RegisterParam) (*Reg
 			return err
 		}
 
-		tokenData, err = auth.GenerateToken()
+		tokenData, err := auth.GenerateToken()
 		if err != nil {
 			return err
 		}
@@ -106,23 +103,23 @@ func (s *Service) RegisterUser(ctx context.Context, payload RegisterParam) (*Reg
 			return err
 		}
 
-		return nil
-	})
+		verificationURL := fmt.Sprintf("%s/auth/verify?token=%s", s.address, tokenData.URLReadyToken)
 
-	verificationURL := fmt.Sprintf("%s/auth/verify?token=%s", s.address, tokenData.URLReadyToken)
-
-	verificationData := mailer.EmailVerificationData{
-		UserName:        payload.FirstName,
-		VerificationURL: verificationURL,
-	}
-
-	if err := s.mailer.SendEmailVerification(payload.Email, verificationData); err != nil {
-		if err := s.users.DeleteUserByID(ctx, dbUser.ID); err != nil {
-			return nil, err
+		verificationData := mailer.EmailVerificationData{
+			UserName:        payload.FirstName,
+			VerificationURL: verificationURL,
 		}
 
-		return nil, err
-	}
+		if err := s.mailer.SendEmailVerification(payload.Email, verificationData); err != nil {
+			if err := s.users.DeleteUserByID(ctx, dbUser.ID); err != nil {
+				return err
+			}
+
+			return err
+		}
+
+		return nil
+	})
 
 	return &RegisterArgs{
 		UserDBID: dbUser.ID,
