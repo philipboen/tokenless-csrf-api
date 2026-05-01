@@ -69,6 +69,7 @@ func (w *Worker) handle(job Job) {
 		}
 
 		w.logger.Warnw("email send failed",
+			"req_id", job.ReqID,
 			"to", job.To,
 			"attempt", attempt+1,
 			"of", w.maxRetries,

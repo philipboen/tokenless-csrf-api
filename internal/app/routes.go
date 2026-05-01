@@ -1,6 +1,8 @@
 package app
 
 import (
+	"fmt"
+
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
 	"github.com/sandoxlabs99/api/internal/api/routes"
@@ -13,8 +15,10 @@ func (a *App) registerRoutes() {
 	a.Router.Use(middleware.Logger)
 	a.Router.Use(middleware.Recoverer)
 
-	a.Router.Route(a.Config.ApiVersion, func(r chi.Router) {
-		routes.RegisterHealthRoutes(r, a.Deps, a.Version)
+	basePath := fmt.Sprintf("/api/%s", a.Config.ApiVersion)
+
+	a.Router.Route(basePath, func(r chi.Router) {
+		routes.RegisterHealthRoutes(r, a.Deps, a.Config, a.TagVersion)
 		routes.RegisterAuthRoutes(r, a.Deps, a.Config)
 	})
 }

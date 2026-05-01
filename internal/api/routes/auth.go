@@ -10,11 +10,11 @@ import (
 
 func RegisterAuthRoutes(r chi.Router, deps *shared.Dependencies, cfg *vars.Config) {
 	authsvc := serviceauth.NewService(
-		deps.Store.Users, deps.DB, deps.Hasher, deps.Mailer,
+		deps.Store, deps.DB, deps.Hasher, deps.Mailer,
 		deps.MailerWorker, serviceauth.Config{
 			VerificationExp: cfg.MailCfg.VerificationExp,
 			AppName:         cfg.AppName,
-			Address:         cfg.ApiAddress,
+			Address:         cfg.Mail_Verification_URL,
 		})
 	handler := auth.NewHandler(deps.Logger, deps.Validate, authsvc)
 
@@ -23,7 +23,6 @@ func RegisterAuthRoutes(r chi.Router, deps *shared.Dependencies, cfg *vars.Confi
 		r.Post("/login", handler.SigninUser())
 		r.Route("/verify-email", func(r chi.Router) {
 			r.Get("/activate", handler.VerifyEmail())
-			r.Post("/resend", handler.ResendVerification())
 		})
 	})
 }

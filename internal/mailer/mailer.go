@@ -22,6 +22,7 @@ type Client interface {
 // Job is a unit of async mail work.
 // Send receives a context (managed by the Worker) and the mailer Client.
 type Job struct {
-	To   string
-	Send func(ctx context.Context, m Client) error
+	To    string
+	ReqID string
+	Send  func(ctx context.Context, m Client) error
 }

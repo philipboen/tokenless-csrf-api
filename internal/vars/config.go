@@ -1,7 +1,6 @@
 package vars
 
 import (
-	"fmt"
 	"time"
 
 	"github.com/joho/godotenv"
@@ -9,10 +8,11 @@ import (
 )
 
 type Config struct {
-	Addr,
+	AppEnv,
+	LISTEN_ADDR,
 	DB_URL,
 	ApiVersion,
-	ApiAddress,
+	Mail_Verification_URL,
 	AppName string
 	PoolCfg       PoolCfg
 	MailCfg       ResendMailCfg
@@ -81,34 +81,85 @@ func Load() (*Config, error) {
 		return &Config{}, err
 	}
 
-	SRV_ADDR := env.GetString("SRV_ADDR", "8080")
-	ApiVersion := env.GetString("API_VERSION", "/api/v1")
-	ApiAddress := fmt.Sprintf("http://localhost%s%s", SRV_ADDR, ApiVersion)
+	MailWorker_MaxRetries, err := env.GetInt("MailWorker_MaxRetries", 3)
+	if err != nil {
+		return &Config{}, err
+	}
+	MailWorker_BufferSize, err := env.GetInt("MailWorker_BufferSize", 100)
+	if err != nil {
+		return &Config{}, err
+	}
+	MailWorker_WorkerCount, err := env.GetInt("MailWorker_WorkerCount", 5)
+	if err != nil {
+		return &Config{}, err
+	}
+	MailWorker_PerAttemptTimeout, err := env.GetDuration(
+		"MailWorker_PerAttemptTimeout", 30*time.Second,
+	)
+	if err != nil {
+		return &Config{}, err
+	}
+
+	AppEnv := env.GetString("APP_ENV", "dev")
+	LISTEN_ADDR := env.GetString("LISTEN_ADDR", ":8080")
+	DB_URL := env.GetString("DB_URL", "postgres://admin:adm1npass@localhost/auth?sslmode=disable")
+	ApiVersion := env.GetString("API_VERSION", "v1")
+	AppName := env.GetString("APP_NAME", "MyApp")
+
+	Web_URL := env.GetString("WEB_URL", "")
+	Mail_Verification_Path := env.GetString("MAIL_VERIFICATION_PATH", "")
+	Mail_Verification_URL := Web_URL + Mail_Verification_Path
+
+	MaxConns, err := env.GetInt("PoolCfg_MaxConns", 25)
+	if err != nil {
+		return &Config{}, err
+	}
+	MinConns, err := env.GetInt("PoolCfg_MinConns", 10)
+	if err != nil {
+		return &Config{}, err
+	}
+	MaxConnIdleTime, err := env.GetDuration(
+		"PoolCfg_MaxConnIdleTime", 10*time.Minute,
+	)
+	if err != nil {
+		return &Config{}, err
+	}
+	MaxConnLifetime, err := env.GetDuration(
+		"PoolCfg_MaxConnLifetime", 1*time.Hour,
+	)
+	if err != nil {
+		return &Config{}, err
+	}
+
+	MailCfg_FromEmail := env.GetString("FROM_EMAIL", "Acme <onboarding@resend.dev>")
+	MailCfg_ApiKey := env.GetString("RESEND_API_KEY", "")
+	MailCfg_TemplateFile := env.GetString("TEMPLATE_FILE", "email_verification.html")
 
 	cfg := &Config{
-		Addr:       SRV_ADDR,
-		DB_URL:     env.GetString("DB_URL", "postgres://admin:adm1npass@localhost/auth?sslmode=disable"),
-		ApiVersion: ApiVersion,
-		AppName:    env.GetString("APP_NAME", "MyApp"),
-		ApiAddress: ApiAddress,
+		AppEnv:                AppEnv,
+		LISTEN_ADDR:           LISTEN_ADDR,
+		DB_URL:                DB_URL,
+		ApiVersion:            ApiVersion,
+		AppName:               AppName,
+		Mail_Verification_URL: Mail_Verification_URL,
 		PoolCfg: PoolCfg{
-			MaxConns:        int32(25),
-			MinConns:        int32(10),
-			MaxConnIdleTime: 10 * time.Minute,
-			MaxConnLifetime: 1 * time.Hour,
+			MaxConns:        int32(MaxConns),
+			MinConns:        int32(MinConns),
+			MaxConnIdleTime: MaxConnIdleTime,
+			MaxConnLifetime: MaxConnLifetime,
 		},
 		MailCfg: ResendMailCfg{
+			FromEmail:                MailCfg_FromEmail,
+			ApiKey:                   MailCfg_ApiKey,
+			TemplateFile:             MailCfg_TemplateFile,
 			VerificationExp:          time.Minute * 15,
 			VerificationExpFormatted: "15 minutes",
-			FromEmail:                env.GetString("FROM_EMAIL", "Acme <onboarding@resend.dev>"),
-			ApiKey:                   env.GetString("RESEND_API_KEY", ""),
-			TemplateFile:             env.GetString("TEMPLATE_FILE", "email_verification.html"),
 		},
 		MailWorkerCfg: MailWorkerCfg{
-			MaxRetries:        3,
-			BufferSize:        100,
-			WorkerCount:       5,
-			PerAttemptTimeout: 30 * time.Second,
+			MaxRetries:        MailWorker_MaxRetries,
+			BufferSize:        MailWorker_BufferSize,
+			WorkerCount:       MailWorker_WorkerCount,
+			PerAttemptTimeout: MailWorker_PerAttemptTimeout,
 		},
 		ScryptCfg: ScryptCfg{
 			N:       SCRYPT_N,

@@ -34,8 +34,11 @@ func GetBool(key string, fallback bool) (bool, error) {
 	return valAsBool, nil
 }
 
-func GetDuration(key string, fallback string) (time.Duration, error) {
-	val := GetString(key, fallback)
+func GetDuration(key string, fallback time.Duration) (time.Duration, error) {
+	val, ok := os.LookupEnv(key)
+	if !ok || val == "" {
+		return fallback, nil
+	}
 	valAsDuration, err := time.ParseDuration(val)
 	if err != nil {
 		return 0, err

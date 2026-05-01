@@ -2,6 +2,9 @@ package utils
 
 import (
 	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
 	"net/http"
 )
 
@@ -26,19 +29,34 @@ func writeJSON(w http.ResponseWriter, status int, data any) error {
 }
 
 func ValidateJSONReq(w http.ResponseWriter, r *http.Request, data any) error {
-	var maxBytes int64 = 1_048_578 // 1MB
+	var maxBytes int64 = 1_048_576 // 1 MB
 	r.Body = http.MaxBytesReader(w, r.Body, maxBytes)
+
 	decoder := json.NewDecoder(r.Body)
 	decoder.DisallowUnknownFields()
-	return decoder.Decode(data)
+
+	if err := decoder.Decode(data); err != nil {
+		var syntaxErr *json.SyntaxError
+		if errors.As(err, &syntaxErr) {
+			return errors.New("invalid JSON syntax")
+		}
+		if errors.Is(err, io.EOF) {
+			return errors.New("empty request body")
+		}
+		return fmt.Errorf("invalid JSON: %w", err)
+	}
+
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		return errors.New("body must contain a single JSON object")
+	}
+
+	return nil
 }
 
 func writeJSONError(w http.ResponseWriter, status int, data string) error {
 	type envelope struct {
 		Error string `json:"error"`
 	}
-
-	w.WriteHeader(status)
 
 	return writeJSON(w, status, &envelope{data})
 }

@@ -58,8 +58,8 @@ func (s *ScryptHasher) Validate(plaintext string, hashedPassword []byte) (bool, 
 		return false, errors.New("invalid hash length")
 	}
 
-	salt := hashedPassword[:16]
-	storedKey := hashedPassword[16:]
+	salt := hashedPassword[:s.SaltLen]
+	storedKey := hashedPassword[s.SaltLen:]
 	computedKey, err := scrypt.Key([]byte(plaintext), salt, s.N, s.R, s.P, s.KeyLen)
 	if err != nil {
 		return false, err

@@ -8,18 +8,20 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/go-chi/chi/v5/middleware"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	gonanoid "github.com/matoous/go-nanoid/v2"
 	"github.com/sandoxlabs99/api/internal/auth"
 	"github.com/sandoxlabs99/api/internal/auth/hasher"
 	"github.com/sandoxlabs99/api/internal/mailer"
+	"github.com/sandoxlabs99/api/internal/store"
 	"github.com/sandoxlabs99/api/internal/store/users"
 	"github.com/sandoxlabs99/api/internal/utils"
 )
 
 type Service struct {
-	users           UserStore
+	store           *store.Store
 	db              *pgxpool.Pool
 	hasher          hasher.Client
 	mailer          mailer.Client
@@ -36,7 +38,7 @@ type Config struct {
 }
 
 func NewService(
-	userStore UserStore,
+	store *store.Store,
 	db *pgxpool.Pool,
 	hasher hasher.Client,
 	mailer mailer.Client,
@@ -44,7 +46,7 @@ func NewService(
 	cfg Config,
 ) *Service {
 	return &Service{
-		users:           userStore,
+		store:           store,
 		db:              db,
 		hasher:          hasher,
 		mailer:          mailer,
@@ -69,9 +71,11 @@ type RegisterArgs struct {
 }
 
 func (s *Service) RegisterUser(ctx context.Context, payload RegisterParam) (*RegisterArgs, error) {
+	reqID := middleware.GetReqID(ctx)
+
 	// Fail fast on email already exists before touching the transaction.
 	// The unique constraint inside the transaction handles the rare concurrent case.
-	_, err := s.users.GetUserByEmail(ctx, payload.Email)
+	_, err := s.store.Users.GetUserByEmail(ctx, payload.Email)
 	if err == nil {
 		return nil, utils.ErrDuplicateEmail
 	}
@@ -84,7 +88,7 @@ func (s *Service) RegisterUser(ctx context.Context, payload RegisterParam) (*Reg
 		tokenData *auth.Token
 	)
 
-	if err = s.withTx(ctx, func(q *users.Queries) error {
+	if err = s.store.WithTx(ctx, func(txStore *store.Store) error {
 		passwordHash, err := s.hasher.Hash(payload.Password)
 		if err != nil {
 			return err
@@ -95,7 +99,7 @@ func (s *Service) RegisterUser(ctx context.Context, payload RegisterParam) (*Reg
 			return err
 		}
 
-		dbUser, err = q.CreateUser(ctx, users.CreateUserParams{
+		dbUser, err = txStore.Users.CreateUser(ctx, users.CreateUserParams{
 			PublicID:  publicID,
 			FirstName: payload.FirstName,
 			LastName:  payload.LastName,
@@ -114,7 +118,7 @@ func (s *Service) RegisterUser(ctx context.Context, payload RegisterParam) (*Reg
 			return err
 		}
 
-		return q.CreateVerification(ctx, users.CreateVerificationParams{
+		return txStore.Users.CreateVerification(ctx, users.CreateVerificationParams{
 			UserID:     dbUser.ID,
 			Identifier: tokenData.Selector,
 			Value:      tokenData.VerifierHash,
@@ -126,7 +130,7 @@ func (s *Service) RegisterUser(ctx context.Context, payload RegisterParam) (*Reg
 	}
 
 	// After transaction committed successfully.
-	verificationURL := fmt.Sprintf("%s/auth/verify-email/activate?token=%s", s.address, tokenData.URLReadyToken)
+	verificationURL := fmt.Sprintf("%s?token=%s", s.address, tokenData.URLReadyToken)
 
 	verificationData := mailer.EmailVerificationData{
 		UserName:        payload.FirstName,
@@ -134,7 +138,8 @@ func (s *Service) RegisterUser(ctx context.Context, payload RegisterParam) (*Reg
 	}
 
 	s.mailWorker.Enqueue(mailer.Job{
-		To: payload.Email,
+		To:    payload.Email,
+		ReqID: reqID,
 		Send: func(ctx context.Context, m mailer.Client) error {
 			return m.SendEmailVerification(ctx, payload.Email, verificationData)
 		},
@@ -158,7 +163,7 @@ func (s *Service) VerifyEmail(ctx context.Context, token string) error {
 		return utils.ErrInvalidToken
 	}
 
-	record, err := s.users.GetVerificationByIdentifier(ctx, selector)
+	record, err := s.store.Users.GetVerificationByIdentifier(ctx, selector)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return utils.ErrInvalidToken
@@ -178,17 +183,17 @@ func (s *Service) VerifyEmail(ctx context.Context, token string) error {
 	}
 
 	// mark user verified + delete token
-	return s.withTx(ctx, func(q *users.Queries) error {
-		if err := q.MarkUserVerified(ctx, record.UserID); err != nil {
+	return s.store.WithTx(ctx, func(txStore *store.Store) error {
+		if err := txStore.Users.MarkUserVerified(ctx, record.UserID); err != nil {
 			return err
 		}
 
-		return q.DeleteVerificationByUserID(ctx, record.UserID)
+		return txStore.Users.DeleteVerificationByUserID(ctx, record.UserID)
 	})
 }
 
 func (s *Service) SigninUser(ctx context.Context, payload SigninParam) error {
-	dbUser, err := s.users.GetUserAndPasswordByEmail(ctx, payload.Email)
+	dbUser, err := s.store.Users.GetUserAndPasswordByEmail(ctx, payload.Email)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return utils.ErrInvalidCredentials
@@ -212,7 +217,8 @@ func (s *Service) SigninUser(ctx context.Context, payload SigninParam) error {
 }
 
 func (s *Service) ResendVerification(ctx context.Context, email string) error {
-	user, err := s.users.GetUserByEmail(ctx, email)
+	reqID := middleware.GetReqID(ctx)
+	user, err := s.store.Users.GetUserByEmail(ctx, email)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil
@@ -226,9 +232,9 @@ func (s *Service) ResendVerification(ctx context.Context, email string) error {
 
 	var tokenData *auth.Token
 
-	err = s.withTx(ctx, func(q *users.Queries) error {
+	err = s.store.WithTx(ctx, func(txStore *store.Store) error {
 		// optional: clean old tokens
-		if err := q.DeleteVerificationByUserID(ctx, user.ID); err != nil {
+		if err := txStore.Users.DeleteVerificationByUserID(ctx, user.ID); err != nil {
 			return err
 		}
 
@@ -237,7 +243,7 @@ func (s *Service) ResendVerification(ctx context.Context, email string) error {
 			return err
 		}
 
-		return q.CreateVerification(ctx, users.CreateVerificationParams{
+		return txStore.Users.CreateVerification(ctx, users.CreateVerificationParams{
 			UserID:     user.ID,
 			Identifier: tokenData.Selector,
 			Value:      tokenData.VerifierHash,
@@ -250,7 +256,8 @@ func (s *Service) ResendVerification(ctx context.Context, email string) error {
 	}
 
 	s.mailWorker.Enqueue(mailer.Job{
-		To: email,
+		To:    email,
+		ReqID: reqID,
 		Send: func(ctx context.Context, m mailer.Client) error {
 			return m.SendEmailVerification(ctx, email, mailer.EmailVerificationData{
 				UserName:        user.FirstName,
@@ -260,20 +267,4 @@ func (s *Service) ResendVerification(ctx context.Context, email string) error {
 	})
 
 	return nil
-}
-
-func (s *Service) withTx(ctx context.Context, fn func(q *users.Queries) error) error {
-	tx, err := s.db.Begin(ctx)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback(ctx)
-
-	q := s.users.WithTx(tx)
-
-	if err := fn(q); err != nil {
-		return err
-	}
-
-	return tx.Commit(ctx)
 }

@@ -5,29 +5,9 @@ import (
 	"errors"
 	"net/http"
 
-	"github.com/go-playground/validator/v10"
 	serviceauth "github.com/sandoxlabs99/api/internal/service/auth"
 	"github.com/sandoxlabs99/api/internal/utils"
-	"go.uber.org/zap"
 )
-
-type Handler struct {
-	logger   *zap.SugaredLogger
-	validate *validator.Validate
-	service  *serviceauth.Service
-}
-
-func NewHandler(
-	logger *zap.SugaredLogger,
-	validate *validator.Validate,
-	service *serviceauth.Service,
-) *Handler {
-	return &Handler{
-		logger:   logger,
-		validate: validate,
-		service:  service,
-	}
-}
 
 type CreateUserRequest struct {
 	FirstName string `json:"firstName" validate:"required"`
@@ -118,8 +98,12 @@ func (h *Handler) SigninUser() http.HandlerFunc {
 				utils.BadRequestResponse(w, r, utils.ErrInvalidCredentials.Error(), nil, h.logger)
 
 			case errors.Is(err, utils.ErrEmailNotVerified):
-				utils.BadRequestResponse(w, r, utils.ErrEmailNotVerified.Error(), nil, h.logger)
-
+				err := h.service.ResendVerification(ctx, payload.Email)
+				if err != nil {
+					utils.InternalServerError(w, r, err.Error(), h.logger)
+					return
+				}
+				utils.UnAuthorizedErrorResponse(w, r, utils.ErrEmailNotVerified, h.logger)
 			default:
 				utils.InternalServerError(w, r, err.Error(), h.logger)
 			}
@@ -127,36 +111,5 @@ func (h *Handler) SigninUser() http.HandlerFunc {
 		}
 
 		w.WriteHeader(http.StatusNoContent)
-	}
-}
-
-type ResendVerificationRequest struct {
-	Email string `json:"email" validate:"required,email"`
-}
-
-func (h *Handler) ResendVerification() http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		var payload ResendVerificationRequest
-
-		if err := utils.ValidateJSONReq(w, r, &payload); err != nil {
-			utils.BadRequestResponse(w, r, err.Error(), nil, h.logger)
-			return
-		}
-
-		if err := h.validate.Struct(payload); err != nil {
-			utils.BadRequestResponse(w, r, utils.FormatValidationErrors(err), nil, h.logger)
-			return
-		}
-
-		ctx, cancel := context.WithTimeout(r.Context(), utils.QueryTimeoutDuration)
-		defer cancel()
-
-		err := h.service.ResendVerification(ctx, payload.Email)
-		if err != nil {
-			utils.InternalServerError(w, r, err.Error(), h.logger)
-			return
-		}
-
-		w.WriteHeader(http.StatusOK)
 	}
 }

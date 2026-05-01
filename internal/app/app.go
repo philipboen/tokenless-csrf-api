@@ -22,12 +22,12 @@ import (
 type App struct {
 	Router     *chi.Mux
 	Deps       *shared.Dependencies
-	Version    string
+	TagVersion string
 	Config     *vars.Config
 	migrations fs.FS
 }
 
-func New(version string, migrations fs.FS) *App {
+func New(tagVersion string, migrations fs.FS) *App {
 	logger := zap.Must(zap.NewProduction()).Sugar()
 
 	cfg, err := vars.Load()
@@ -62,7 +62,7 @@ func New(version string, migrations fs.FS) *App {
 	app := &App{
 		Router:     r,
 		Deps:       deps,
-		Version:    version,
+		TagVersion: tagVersion,
 		Config:     cfg,
 		migrations: migrations,
 	}
@@ -83,7 +83,7 @@ func (a *App) Start(ctx context.Context) error {
 	a.registerRoutes()
 
 	srv := &http.Server{
-		Addr:    a.Config.Addr,
+		Addr:    a.Config.LISTEN_ADDR,
 		Handler: a.Router,
 	}
 
@@ -111,9 +111,7 @@ func (a *App) Start(ctx context.Context) error {
 			return err
 		}
 
-		a.Deps.Logger.Info("Shutting down mail worker...")
 		a.Deps.MailerWorker.Shutdown()
-
 		pool.Close()
 	}
 
