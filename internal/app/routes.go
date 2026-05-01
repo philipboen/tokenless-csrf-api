@@ -4,16 +4,17 @@ import (
 	"fmt"
 
 	"github.com/go-chi/chi/v5"
-	"github.com/go-chi/chi/v5/middleware"
+	chiMiddleware "github.com/go-chi/chi/v5/middleware"
 	"github.com/sandoxlabs99/api/internal/api/routes"
+	"github.com/sandoxlabs99/api/internal/middleware"
 )
 
 func (a *App) registerRoutes() {
 	// A good base middleware stack
-	a.Router.Use(middleware.RequestID)
-	a.Router.Use(middleware.RealIP)
-	a.Router.Use(middleware.Logger)
-	a.Router.Use(middleware.Recoverer)
+	a.Router.Use(chiMiddleware.RequestID)
+	a.Router.Use(chiMiddleware.RealIP)
+	a.Router.Use(middleware.ZapLogger(a.Deps.Logger))
+	a.Router.Use(middleware.ZapRecoverer(a.Deps.Logger))
 
 	basePath := fmt.Sprintf("/api/%s", a.Config.ApiVersion)
 
