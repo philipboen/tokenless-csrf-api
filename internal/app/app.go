@@ -98,6 +98,7 @@ func (a *App) Start(ctx context.Context) error {
 	select {
 	case err := <-srvErr:
 		if err != nil && !errors.Is(err, http.ErrServerClosed) {
+			pool.Close()
 			return err
 		}
 	case <-ctx.Done():
@@ -109,6 +110,11 @@ func (a *App) Start(ctx context.Context) error {
 		if err := srv.Shutdown(shutdownCtx); err != nil {
 			return err
 		}
+
+		a.Deps.Logger.Info("Shutting down mail worker...")
+		a.Deps.MailerWorker.Shutdown()
+
+		pool.Close()
 	}
 
 	return nil

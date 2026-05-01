@@ -27,13 +27,11 @@ func NewWorker(bufferSize, workerCount, maxRetries int, perAttemptTimeout time.D
 	}
 
 	for range workerCount {
-		w.wg.Add(1)
-		go func() {
-			defer w.wg.Done()
+		w.wg.Go(func() {
 			for job := range w.queue {
 				w.handle(job)
 			}
-		}()
+		})
 	}
 
 	return w

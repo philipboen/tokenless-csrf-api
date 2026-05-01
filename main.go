@@ -27,6 +27,4 @@ func main() {
 		_ = application.Deps.Logger.Sync()
 		os.Exit(1)
 	}
-
-	_ = application.Deps.Logger.Sync()
 }
