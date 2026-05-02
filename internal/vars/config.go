@@ -51,10 +51,7 @@ type ScryptCfg struct {
 }
 
 func Load() (*Config, error) {
-	err := godotenv.Load()
-	if err != nil {
-		return &Config{}, err
-	}
+	_ = godotenv.Load()
 
 	SCRYPT_N, err := env.GetInt("SCRYPT_N", 32768)
 	if err != nil {
