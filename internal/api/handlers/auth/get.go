@@ -12,7 +12,7 @@ func (h *Handler) VerifyEmail() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		token := r.URL.Query().Get("token")
 		if token == "" {
-			utils.BadRequestResponse(w, r, "missing token", nil, h.logger)
+			utils.BadRequestResponse(w, r, utils.APIError{Err: errors.New("missing token")}, h.logger)
 			return
 		}
 
@@ -20,15 +20,22 @@ func (h *Handler) VerifyEmail() http.HandlerFunc {
 		defer cancel()
 
 		err := h.service.VerifyEmail(ctx, token)
-		var invalidMsg string = "invalid or expired token"
 		if err != nil {
 			switch {
 			case errors.Is(err, utils.ErrInvalidToken):
-				utils.BadRequestResponse(w, r, utils.ErrInvalidToken.Error(), &invalidMsg, h.logger)
+				utils.BadRequestResponse(w, r, utils.APIError{
+					Err:     utils.ErrInvalidToken,
+					Message: "invalid or expired token",
+					Code:    utils.ErrCodeInvalidToken,
+				}, h.logger)
 			case errors.Is(err, utils.ErrTokenExpired):
-				utils.BadRequestResponse(w, r, utils.ErrTokenExpired.Error(), &invalidMsg, h.logger)
+				utils.BadRequestResponse(w, r, utils.APIError{
+					Err:     utils.ErrTokenExpired,
+					Message: "invalid or expired token",
+					Code:    utils.ErrCodeInvalidToken,
+				}, h.logger)
 			default:
-				utils.InternalServerError(w, r, err.Error(), h.logger)
+				utils.InternalServerError(w, r, utils.APIError{Err: err}, h.logger)
 			}
 			return
 		}

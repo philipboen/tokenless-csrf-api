@@ -13,3 +13,12 @@ var (
 	ErrTokenExpired       = errors.New("token expired")
 	ErrEmailNotVerified   = errors.New("email not verified")
 )
+
+const (
+	ErrCodeBadRequest          = "BAD_REQUEST"
+	ErrCodeInternalServerError = "INTERNAL_SERVER_ERROR"
+	ErrCodeUnauthorized        = "UNAUTHORIZED"
+	ErrCodeInvalidCredentials  = "INVALID_CREDENTIALS"
+	ErrCodeMissingToken        = "MISSING_TOKEN"
+	ErrCodeInvalidToken        = "INVALID_TOKEN"
+)

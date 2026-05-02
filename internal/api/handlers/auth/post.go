@@ -26,13 +26,16 @@ func (h *Handler) RegisterUser() http.HandlerFunc {
 		var payload CreateUserRequest
 
 		if err := utils.ValidateJSONReq(w, r, &payload); err != nil {
-			message := "malformed payload"
-			utils.BadRequestResponse(w, r, err.Error(), &message, h.logger)
+			utils.BadRequestResponse(w, r, utils.APIError{
+				Err:     err,
+				Message: "malformed payload",
+			}, h.logger)
 			return
 		}
 
 		if err := h.validate.Struct(payload); err != nil {
-			utils.BadRequestResponse(w, r, utils.FormatValidationErrors(err), nil, h.logger)
+			utils.BadRequestResponse(w, r, utils.APIError{
+				Err: err, Message: utils.FormatValidationErrors(err)}, h.logger)
 			return
 		}
 
@@ -49,9 +52,9 @@ func (h *Handler) RegisterUser() http.HandlerFunc {
 		if err != nil {
 			switch {
 			case errors.Is(err, utils.ErrDuplicateEmail):
-				utils.BadRequestResponse(w, r, err.Error(), nil, h.logger)
+				utils.BadRequestResponse(w, r, utils.APIError{Err: err}, h.logger)
 			default:
-				utils.InternalServerError(w, r, err.Error(), h.logger)
+				utils.InternalServerError(w, r, utils.APIError{Err: err}, h.logger)
 			}
 			return
 		}
@@ -60,7 +63,7 @@ func (h *Handler) RegisterUser() http.HandlerFunc {
 			PublicID: created.PublicID,
 			LastName: created.LastName,
 		}); err != nil {
-			utils.InternalServerError(w, r, err.Error(), h.logger)
+			utils.InternalServerError(w, r, utils.APIError{Err: err}, h.logger)
 			return
 		}
 	}
@@ -75,13 +78,18 @@ func (h *Handler) SigninUser() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		var payload SigninUserRequest
 		if err := utils.ValidateJSONReq(w, r, &payload); err != nil {
-			message := "malformed payload"
-			utils.BadRequestResponse(w, r, err.Error(), &message, h.logger)
+			utils.BadRequestResponse(w, r, utils.APIError{
+				Err:     err,
+				Message: "malformed payload",
+			}, h.logger)
 			return
 		}
 
 		if err := h.validate.Struct(payload); err != nil {
-			utils.BadRequestResponse(w, r, utils.FormatValidationErrors(err), nil, h.logger)
+			utils.BadRequestResponse(w, r, utils.APIError{
+				Err:     err,
+				Message: utils.FormatValidationErrors(err),
+			}, h.logger)
 			return
 		}
 
@@ -95,17 +103,23 @@ func (h *Handler) SigninUser() http.HandlerFunc {
 		if err != nil {
 			switch {
 			case errors.Is(err, utils.ErrInvalidCredentials):
-				utils.BadRequestResponse(w, r, utils.ErrInvalidCredentials.Error(), nil, h.logger)
+				utils.BadRequestResponse(w, r, utils.APIError{
+					Err:     utils.ErrInvalidCredentials,
+					Message: "Invalid email or password",
+					Code:    utils.ErrCodeInvalidCredentials,
+				}, h.logger)
 
 			case errors.Is(err, utils.ErrEmailNotVerified):
 				err := h.service.ResendVerification(ctx, payload.Email)
 				if err != nil {
-					utils.InternalServerError(w, r, err.Error(), h.logger)
+					utils.InternalServerError(w, r, utils.APIError{Err: err}, h.logger)
 					return
 				}
-				utils.UnAuthorizedErrorResponse(w, r, utils.ErrEmailNotVerified, h.logger)
+				utils.UnAuthorizedErrorResponse(w, r, utils.APIError{
+					Err: utils.ErrEmailNotVerified,
+				}, h.logger)
 			default:
-				utils.InternalServerError(w, r, err.Error(), h.logger)
+				utils.InternalServerError(w, r, utils.APIError{Err: err}, h.logger)
 			}
 			return
 		}

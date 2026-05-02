@@ -10,46 +10,68 @@ import (
 	"go.uber.org/zap"
 )
 
-func BadRequestResponse(w http.ResponseWriter, r *http.Request, err string, customMsg *string, logger *zap.SugaredLogger) {
+type APIError struct {
+	Err     error
+	Message string
+	Code    string
+}
+
+func BadRequestResponse(w http.ResponseWriter, r *http.Request, apiErr APIError, logger *zap.SugaredLogger) {
 	reqID := middleware.GetReqID(r.Context())
 	logger.Warnw(
 		"bad request error",
 		"method", r.Method,
 		"path", r.URL.Path,
 		"request_id", reqID,
-		"error", err,
+		"error", apiErr.Err.Error(),
 	)
-	message := err
-	if customMsg != nil {
-		message = *customMsg
+
+	message := apiErr.Err.Error()
+	if apiErr.Message != "" {
+		message = apiErr.Message
 	}
 
-	writeJSONError(w, http.StatusBadRequest, message)
+	code := ErrCodeBadRequest
+	if apiErr.Code != "" {
+		code = apiErr.Code
+	}
+
+	writeJSONError(w, http.StatusBadRequest, code, message)
 }
 
-func InternalServerError(w http.ResponseWriter, r *http.Request, err string, logger *zap.SugaredLogger) {
+func InternalServerError(w http.ResponseWriter, r *http.Request, apiErr APIError, logger *zap.SugaredLogger) {
 	reqID := middleware.GetReqID(r.Context())
 	logger.Errorw(
 		"internal server error",
 		"method", r.Method,
 		"path", r.URL.Path,
 		"request_id", reqID,
-		"error", err,
+		"error", apiErr.Err.Error(),
 	)
-	writeJSONError(w, http.StatusInternalServerError, "something went wrong")
+	writeJSONError(w, http.StatusInternalServerError, ErrCodeInternalServerError, "something went wrong")
 }
 
-func UnAuthorizedErrorResponse(w http.ResponseWriter, r *http.Request, err error, logger *zap.SugaredLogger) {
+func UnAuthorizedErrorResponse(w http.ResponseWriter, r *http.Request, apiErr APIError, logger *zap.SugaredLogger) {
 	reqID := middleware.GetReqID(r.Context())
 	logger.Warnw(
 		"unauthorized error",
 		"method", r.Method,
 		"path", r.URL.Path,
 		"request_id", reqID,
-		"error", err.Error(),
+		"error", apiErr.Err.Error(),
 	)
 
-	writeJSONError(w, http.StatusUnauthorized, err.Error())
+	message := apiErr.Err.Error()
+	if apiErr.Message != "" {
+		message = apiErr.Message
+	}
+
+	code := ErrCodeUnauthorized
+	if apiErr.Code != "" {
+		code = apiErr.Code
+	}
+
+	writeJSONError(w, http.StatusUnauthorized, code, message)
 }
 
 func FormatValidationErrors(err error) string {

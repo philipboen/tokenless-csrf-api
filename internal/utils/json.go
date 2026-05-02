@@ -53,12 +53,21 @@ func ValidateJSONReq(w http.ResponseWriter, r *http.Request, data any) error {
 	return nil
 }
 
-func writeJSONError(w http.ResponseWriter, status int, data string) error {
+func writeJSONError(w http.ResponseWriter, status int, code, message string) error {
+	type ErrorStruct struct {
+		Code    string `json:"code"`
+		Message string `json:"message"`
+	}
 	type envelope struct {
-		Error string `json:"error"`
+		Error ErrorStruct `json:"error"`
 	}
 
-	return writeJSON(w, status, &envelope{data})
+	return writeJSON(w, status, &envelope{
+		Error: ErrorStruct{
+			Code:    code,
+			Message: message,
+		},
+	})
 }
 
 func JSONResponse(w http.ResponseWriter, status int, data any) error {
