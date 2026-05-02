@@ -10,10 +10,10 @@ import (
 )
 
 type CreateUserRequest struct {
-	FirstName string `json:"firstName" validate:"required"`
-	LastName  string `json:"lastName" validate:"required"`
+	FirstName string `json:"firstName" validate:"required,alpha,min=2,max=35"`
+	LastName  string `json:"lastName" validate:"required,alpha,min=2,max=35"`
 	Email     string `json:"email" validate:"required,email"`
-	Password  string `json:"password" validate:"required,min=8,max=72"`
+	Password  string `json:"password" validate:"required,min=8,max=32"`
 }
 
 type CreateUserResponse struct {
@@ -36,6 +36,14 @@ func (h *Handler) RegisterUser() http.HandlerFunc {
 		if err := h.validate.Struct(payload); err != nil {
 			utils.BadRequestResponse(w, r, utils.APIError{
 				Err: err, Message: utils.FormatValidationErrors(err)}, h.logger)
+			return
+		}
+
+		if !utils.IsSecurePassword(payload.Password) {
+			utils.BadRequestResponse(w, r, utils.APIError{
+				Err:     errors.New("weak password"),
+				Message: "Password must contain a lowercase letter, an uppercase letter, a number and a special character",
+			}, h.logger)
 			return
 		}
 
