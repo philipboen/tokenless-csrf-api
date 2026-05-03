@@ -12,6 +12,7 @@ type Config struct {
 	LISTEN_ADDR,
 	DB_URL,
 	ApiVersion,
+	WEB_URL,
 	Mail_Verification_URL,
 	AppName string
 	PoolCfg       PoolCfg
@@ -103,9 +104,9 @@ func Load() (*Config, error) {
 	ApiVersion := env.GetString("API_VERSION", "v1")
 	AppName := env.GetString("APP_NAME", "MyApp")
 
-	Web_URL := env.GetString("WEB_URL", "")
+	WEB_URL := env.GetString("WEB_URL", "")
 	Mail_Verification_Path := env.GetString("MAIL_VERIFICATION_PATH", "")
-	Mail_Verification_URL := Web_URL + Mail_Verification_Path
+	Mail_Verification_URL := WEB_URL + Mail_Verification_Path
 
 	MaxConns, err := env.GetInt("PoolCfg_MaxConns", 25)
 	if err != nil {
@@ -135,6 +136,7 @@ func Load() (*Config, error) {
 	cfg := &Config{
 		AppEnv:                AppEnv,
 		LISTEN_ADDR:           LISTEN_ADDR,
+		WEB_URL:               WEB_URL,
 		DB_URL:                DB_URL,
 		ApiVersion:            ApiVersion,
 		AppName:               AppName,

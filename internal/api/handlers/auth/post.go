@@ -60,7 +60,10 @@ func (h *Handler) RegisterUser() http.HandlerFunc {
 		if err != nil {
 			switch {
 			case errors.Is(err, utils.ErrDuplicateEmail):
-				utils.BadRequestResponse(w, r, utils.APIError{Err: err}, h.logger)
+				utils.BadRequestResponse(w, r, utils.APIError{
+					Err:  err,
+					Code: utils.ErrCodeDuplicateEmail,
+				}, h.logger)
 			default:
 				utils.InternalServerError(w, r, utils.APIError{Err: err}, h.logger)
 			}
@@ -124,7 +127,8 @@ func (h *Handler) SigninUser() http.HandlerFunc {
 					return
 				}
 				utils.UnAuthorizedErrorResponse(w, r, utils.APIError{
-					Err: utils.ErrEmailNotVerified,
+					Err:  utils.ErrEmailNotVerified,
+					Code: utils.ErrCodeEmailNotVerified,
 				}, h.logger)
 			default:
 				utils.InternalServerError(w, r, utils.APIError{Err: err}, h.logger)

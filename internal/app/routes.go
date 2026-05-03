@@ -4,9 +4,11 @@ import (
 	"fmt"
 
 	"github.com/go-chi/chi/v5"
-	chiMiddleware "github.com/go-chi/chi/v5/middleware"
+	"github.com/go-chi/cors"
 	"github.com/sandoxlabs99/api/internal/api/routes"
 	"github.com/sandoxlabs99/api/internal/middleware"
+
+	chiMiddleware "github.com/go-chi/chi/v5/middleware"
 )
 
 func (a *App) registerRoutes() {
@@ -15,6 +17,14 @@ func (a *App) registerRoutes() {
 	a.Router.Use(chiMiddleware.RealIP)
 	a.Router.Use(middleware.ZapLogger(a.Deps.Logger))
 	a.Router.Use(middleware.ZapRecoverer(a.Deps.Logger))
+
+	a.Router.Use(cors.Handler(cors.Options{
+		AllowedOrigins: []string{a.Config.WEB_URL},
+		AllowedMethods: []string{"GET", "POST", "PUT", "DELETE", "OPTIONS"},
+		AllowedHeaders: []string{"Accept", "Authorization", "Content-Type", "X-CSRF-Token"},
+		// AllowCredentials: true,
+		MaxAge: 300,
+	}))
 
 	basePath := fmt.Sprintf("/api/%s", a.Config.ApiVersion)
 
