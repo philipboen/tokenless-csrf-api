@@ -226,14 +226,10 @@ func (s *Service) ResendVerification(ctx context.Context, email string) error {
 		return err
 	}
 
-	if user.VerifiedAt.Valid {
-		return nil
-	}
-
 	var tokenData *auth.Token
 
 	err = s.store.WithTx(ctx, func(txStore *store.Store) error {
-		// optional: clean old tokens
+		// clearing old tokens
 		if err := txStore.Users.DeleteVerificationByUserID(ctx, user.ID); err != nil {
 			return err
 		}
@@ -261,7 +257,7 @@ func (s *Service) ResendVerification(ctx context.Context, email string) error {
 		Send: func(ctx context.Context, m mailer.Client) error {
 			return m.SendEmailVerification(ctx, email, mailer.EmailVerificationData{
 				UserName:        user.FirstName,
-				VerificationURL: fmt.Sprintf("%s/auth/verify-email/activate?token=%s", s.address, tokenData.URLReadyToken),
+				VerificationURL: fmt.Sprintf("%s/%s", s.address, tokenData.URLReadyToken),
 			})
 		},
 	})

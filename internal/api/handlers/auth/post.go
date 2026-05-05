@@ -139,3 +139,47 @@ func (h *Handler) SigninUser() http.HandlerFunc {
 		w.WriteHeader(http.StatusNoContent)
 	}
 }
+
+type VerifyEmailRequest struct {
+	Token string `json:"token" validate:"required"`
+}
+
+func (h *Handler) VerifyEmail() http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		var payload VerifyEmailRequest
+		if err := utils.ValidateJSONReq(w, r, &payload); err != nil {
+			utils.BadRequestResponse(w, r, utils.APIError{
+				Err:     err,
+				Message: "malformed payload",
+				Code:    utils.ErrCodeMissingToken,
+			}, h.logger)
+			return
+		}
+
+		ctx, cancel := context.WithTimeout(r.Context(), utils.QueryTimeoutDuration)
+		defer cancel()
+
+		err := h.service.VerifyEmail(ctx, payload.Token)
+		if err != nil {
+			switch {
+			case errors.Is(err, utils.ErrInvalidToken):
+				utils.BadRequestResponse(w, r, utils.APIError{
+					Err:     utils.ErrInvalidToken,
+					Message: "invalid or expired token",
+					Code:    utils.ErrCodeInvalidToken,
+				}, h.logger)
+			case errors.Is(err, utils.ErrTokenExpired):
+				utils.BadRequestResponse(w, r, utils.APIError{
+					Err:     utils.ErrTokenExpired,
+					Message: "invalid or expired token",
+					Code:    utils.ErrCodeInvalidToken,
+				}, h.logger)
+			default:
+				utils.InternalServerError(w, r, utils.APIError{Err: err}, h.logger)
+			}
+			return
+		}
+
+		w.WriteHeader(http.StatusOK)
+	}
+}

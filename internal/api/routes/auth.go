@@ -22,7 +22,7 @@ func RegisterAuthRoutes(r chi.Router, deps *shared.Dependencies, cfg *vars.Confi
 		r.Post("/register", handler.RegisterUser())
 		r.Post("/login", handler.SigninUser())
 		r.Route("/verify-email", func(r chi.Router) {
-			r.Get("/activate", handler.VerifyEmail())
+			r.Post("/activate", handler.VerifyEmail())
 		})
 	})
 }
