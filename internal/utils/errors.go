@@ -16,6 +16,15 @@ type APIError struct {
 	Code    string
 }
 
+func FormatValidationErrors(err error) string {
+	var errors []string
+	for _, err := range err.(validator.ValidationErrors) {
+		errors = append(errors, fmt.Sprintf("%s: %s", err.Field(), err.Tag()))
+	}
+
+	return "validation failed: " + strings.Join(errors, "; ")
+}
+
 func BadRequestResponse(w http.ResponseWriter, r *http.Request, apiErr APIError, logger *zap.SugaredLogger) {
 	reqID := middleware.GetReqID(r.Context())
 	logger.Warnw(
@@ -74,11 +83,25 @@ func UnAuthorizedErrorResponse(w http.ResponseWriter, r *http.Request, apiErr AP
 	writeJSONError(w, http.StatusUnauthorized, code, message)
 }
 
-func FormatValidationErrors(err error) string {
-	var errors []string
-	for _, err := range err.(validator.ValidationErrors) {
-		errors = append(errors, fmt.Sprintf("%s: %s", err.Field(), err.Tag()))
+func ForbiddenErrorResponse(w http.ResponseWriter, r *http.Request, apiErr APIError, logger *zap.SugaredLogger) {
+	reqID := middleware.GetReqID(r.Context())
+	logger.Warnw(
+		"forbidden error",
+		"method", r.Method,
+		"path", r.URL.Path,
+		"request_id", reqID,
+		"error", apiErr.Err.Error(),
+	)
+
+	message := apiErr.Err.Error()
+	if apiErr.Message != "" {
+		message = apiErr.Message
 	}
 
-	return "validation failed: " + strings.Join(errors, "; ")
+	code := ErrCodeForbidden
+	if apiErr.Code != "" {
+		code = apiErr.Code
+	}
+
+	writeJSONError(w, http.StatusForbidden, code, message)
 }

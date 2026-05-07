@@ -107,9 +107,11 @@ func (h *Handler) SigninUser() http.HandlerFunc {
 		ctx, cancel := context.WithTimeout(r.Context(), utils.QueryTimeoutDuration)
 		defer cancel()
 
-		err := h.service.SigninUser(ctx, serviceauth.SigninParam{
-			Email:    payload.Email,
-			Password: payload.Password,
+		session, err := h.service.SigninUser(ctx, serviceauth.SigninParam{
+			Email:     payload.Email,
+			Password:  payload.Password,
+			IPAddress: r.RemoteAddr,
+			UserAgent: r.UserAgent(),
 		})
 		if err != nil {
 			switch {
@@ -136,6 +138,16 @@ func (h *Handler) SigninUser() http.HandlerFunc {
 			return
 		}
 
+		http.SetCookie(w, &http.Cookie{
+			Name:     "session",
+			Value:    session.Token,
+			Path:     "/",
+			HttpOnly: true,
+			Secure:   false,
+			SameSite: http.SameSiteLaxMode,
+			MaxAge:   3600 * 24 * 7,
+		})
+
 		w.WriteHeader(http.StatusNoContent)
 	}
 }
@@ -159,7 +171,11 @@ func (h *Handler) VerifyEmail() http.HandlerFunc {
 		ctx, cancel := context.WithTimeout(r.Context(), utils.QueryTimeoutDuration)
 		defer cancel()
 
-		err := h.service.VerifyEmail(ctx, payload.Token)
+		session, err := h.service.VerifyEmail(ctx, serviceauth.VerifyEmailParam{
+			Token:     payload.Token,
+			IpAddress: r.RemoteAddr,
+			UserAgent: r.UserAgent(),
+		})
 		if err != nil {
 			switch {
 			case errors.Is(err, utils.ErrInvalidToken):
@@ -179,6 +195,16 @@ func (h *Handler) VerifyEmail() http.HandlerFunc {
 			}
 			return
 		}
+
+		http.SetCookie(w, &http.Cookie{
+			Name:     "session",
+			Value:    session.Token,
+			Path:     "/",
+			HttpOnly: true,
+			Secure:   false,
+			SameSite: http.SameSiteLaxMode,
+			MaxAge:   3600 * 24 * 7,
+		})
 
 		w.WriteHeader(http.StatusOK)
 	}

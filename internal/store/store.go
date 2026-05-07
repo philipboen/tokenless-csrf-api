@@ -4,18 +4,21 @@ import (
 	"context"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/sandoxlabs99/api/internal/store/sessions"
 	"github.com/sandoxlabs99/api/internal/store/users"
 )
 
 type Store struct {
-	Users *users.Queries
-	db    *pgxpool.Pool
+	db       *pgxpool.Pool
+	Users    *users.Queries
+	Sessions *sessions.Queries
 }
 
 func NewStore(pool *pgxpool.Pool) *Store {
 	return &Store{
-		Users: users.New(pool),
-		db:    pool,
+		db:       pool,
+		Users:    users.New(pool),
+		Sessions: sessions.New(pool),
 	}
 }
 
@@ -27,7 +30,8 @@ func (s *Store) WithTx(ctx context.Context, fn func(txStore *Store) error) error
 	defer tx.Rollback(ctx)
 
 	txStore := &Store{
-		Users: s.Users.WithTx(tx),
+		Users:    s.Users.WithTx(tx),
+		Sessions: s.Sessions.WithTx(tx),
 	}
 
 	if err := fn(txStore); err != nil {

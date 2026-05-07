@@ -3,26 +3,36 @@ package routes
 import (
 	"github.com/go-chi/chi/v5"
 	"github.com/sandoxlabs99/api/internal/api/handlers/auth"
-	serviceauth "github.com/sandoxlabs99/api/internal/service/auth"
+	"github.com/sandoxlabs99/api/internal/middleware"
+	serviceAuth "github.com/sandoxlabs99/api/internal/service/auth"
+	serviceSession "github.com/sandoxlabs99/api/internal/service/session"
 	"github.com/sandoxlabs99/api/internal/shared"
 	"github.com/sandoxlabs99/api/internal/vars"
 )
 
 func RegisterAuthRoutes(r chi.Router, deps *shared.Dependencies, cfg *vars.Config) {
-	authsvc := serviceauth.NewService(
-		deps.Store, deps.DB, deps.Hasher, deps.Mailer,
-		deps.MailerWorker, serviceauth.Config{
+	authsvc := serviceAuth.NewService(
+		deps.Store, deps.Hasher, deps.Mailer,
+		deps.MailerWorker, serviceAuth.Config{
 			VerificationExp: cfg.MailCfg.VerificationExp,
 			AppName:         cfg.AppName,
 			Address:         cfg.Mail_Verification_URL,
 		})
 	handler := auth.NewHandler(deps.Logger, deps.Validate, authsvc)
 
+	sessionSvc := serviceSession.NewService(deps.Store)
+	sessionAuth := middleware.NewSessionAuth(sessionSvc, deps.Logger)
+
 	r.Route("/auth", func(r chi.Router) {
 		r.Post("/register", handler.RegisterUser())
 		r.Post("/login", handler.SigninUser())
 		r.Route("/verify-email", func(r chi.Router) {
 			r.Post("/activate", handler.VerifyEmail())
+		})
+
+		r.Group(func(r chi.Router) {
+			r.Use(sessionAuth.SessionAuthentication)
+			r.Get("/me", handler.GetCurrentUser())
 		})
 	})
 }

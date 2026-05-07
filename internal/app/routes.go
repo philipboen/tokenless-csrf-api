@@ -18,13 +18,18 @@ func (a *App) registerRoutes() {
 	a.Router.Use(middleware.ZapLogger(a.Deps.Logger))
 	a.Router.Use(middleware.ZapRecoverer(a.Deps.Logger))
 
+	a.Router.Use(
+		middleware.FetchMetadataPolicy,
+		middleware.OriginRefererPolicy(a.Config.WEB_URL),
+	)
 	a.Router.Use(cors.Handler(cors.Options{
-		AllowedOrigins: []string{a.Config.WEB_URL},
-		AllowedMethods: []string{"GET", "POST", "PUT", "DELETE", "OPTIONS"},
-		AllowedHeaders: []string{"Accept", "Authorization", "Content-Type", "X-CSRF-Token"},
-		// AllowCredentials: true,
-		MaxAge: 300,
+		AllowedOrigins:   []string{a.Config.WEB_URL},
+		AllowedMethods:   []string{"GET", "POST", "PUT", "DELETE", "OPTIONS"},
+		AllowedHeaders:   []string{"Accept", "Authorization", "Content-Type", "X-CSRF-Token"},
+		AllowCredentials: true,
+		MaxAge:           300,
 	}))
+	a.Router.Use(middleware.ForcePreflight)
 
 	basePath := fmt.Sprintf("/api/%s", a.Config.ApiVersion)
 

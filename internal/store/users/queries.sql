@@ -24,6 +24,21 @@ WHERE
     public_id = $1
 LIMIT 1;
 
+-- name: GetUserByInternalID :one
+SELECT
+    public_id,
+    first_name,
+    last_name,
+    email,
+    verified_at,
+    created_at,
+    updated_at
+FROM
+    users
+WHERE
+    id = $1
+LIMIT 1;
+
 -- name: GetUserByEmail :one
 SELECT 
     id,

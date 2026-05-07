@@ -10,6 +10,17 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+type Session struct {
+	ID        int64
+	UserID    int64
+	Token     []byte
+	ExpiresAt time.Time
+	IpAddress pgtype.Text
+	UserAgent pgtype.Text
+	CreatedAt time.Time
+	UpdatedAt time.Time
+}
+
 type User struct {
 	ID         int64
 	PublicID   string

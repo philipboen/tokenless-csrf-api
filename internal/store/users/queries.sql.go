@@ -201,6 +201,47 @@ func (q *Queries) GetUserByEmail(ctx context.Context, email string) (GetUserByEm
 	return i, err
 }
 
+const getUserByInternalID = `-- name: GetUserByInternalID :one
+SELECT
+    public_id,
+    first_name,
+    last_name,
+    email,
+    verified_at,
+    created_at,
+    updated_at
+FROM
+    users
+WHERE
+    id = $1
+LIMIT 1
+`
+
+type GetUserByInternalIDRow struct {
+	PublicID   string
+	FirstName  string
+	LastName   string
+	Email      string
+	VerifiedAt pgtype.Timestamptz
+	CreatedAt  time.Time
+	UpdatedAt  time.Time
+}
+
+func (q *Queries) GetUserByInternalID(ctx context.Context, id int64) (GetUserByInternalIDRow, error) {
+	row := q.db.QueryRow(ctx, getUserByInternalID, id)
+	var i GetUserByInternalIDRow
+	err := row.Scan(
+		&i.PublicID,
+		&i.FirstName,
+		&i.LastName,
+		&i.Email,
+		&i.VerifiedAt,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const getVerificationByIdentifier = `-- name: GetVerificationByIdentifier :one
 SELECT id, user_id, identifier, value, type, expires_at, created_at
 FROM verification 

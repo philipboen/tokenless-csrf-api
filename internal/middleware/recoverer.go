@@ -13,7 +13,7 @@ import (
 // ZapRecoverer is a custom middleware that recovers from panics,
 // logs the stack trace cleanly as a single structured JSON entry,
 // and returns a standard HTTP 500 JSON response.
-func ZapRecoverer(logger *zap.SugaredLogger) func(next http.Handler) http.Handler {
+func ZapRecoverer(logger *zap.SugaredLogger) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			defer func() {

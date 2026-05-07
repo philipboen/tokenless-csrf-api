@@ -2,7 +2,6 @@ package auth
 
 import (
 	"context"
-	"crypto/sha256"
 	"crypto/subtle"
 	"errors"
 	"fmt"
@@ -10,19 +9,19 @@ import (
 
 	"github.com/go-chi/chi/v5/middleware"
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/jackc/pgx/v5/pgtype"
 	gonanoid "github.com/matoous/go-nanoid/v2"
 	"github.com/sandoxlabs99/api/internal/auth"
 	"github.com/sandoxlabs99/api/internal/auth/hasher"
 	"github.com/sandoxlabs99/api/internal/mailer"
 	"github.com/sandoxlabs99/api/internal/store"
+	"github.com/sandoxlabs99/api/internal/store/sessions"
 	"github.com/sandoxlabs99/api/internal/store/users"
 	"github.com/sandoxlabs99/api/internal/utils"
 )
 
 type Service struct {
 	store           *store.Store
-	db              *pgxpool.Pool
 	hasher          hasher.Client
 	mailer          mailer.Client
 	mailWorker      *mailer.Worker
@@ -39,7 +38,6 @@ type Config struct {
 
 func NewService(
 	store *store.Store,
-	db *pgxpool.Pool,
 	hasher hasher.Client,
 	mailer mailer.Client,
 	mailWorker *mailer.Worker,
@@ -47,7 +45,6 @@ func NewService(
 ) *Service {
 	return &Service{
 		store:           store,
-		db:              db,
 		hasher:          hasher,
 		mailer:          mailer,
 		mailWorker:      mailWorker,
@@ -130,7 +127,7 @@ func (s *Service) RegisterUser(ctx context.Context, payload RegisterParam) (*Reg
 	}
 
 	// After transaction committed successfully.
-	verificationURL := fmt.Sprintf("%s?token=%s", s.address, tokenData.URLReadyToken)
+	verificationURL := fmt.Sprintf("%s/%s", s.address, tokenData.URLReadyToken)
 
 	verificationData := mailer.EmailVerificationData{
 		UserName:        payload.FirstName,
@@ -152,68 +149,132 @@ func (s *Service) RegisterUser(ctx context.Context, payload RegisterParam) (*Reg
 	}, nil
 }
 
-type SigninParam struct {
-	Email    string
-	Password string
+type VerifyEmailParam struct {
+	Token,
+	IpAddress,
+	UserAgent string
 }
 
-func (s *Service) VerifyEmail(ctx context.Context, token string) error {
-	selector, verifier, err := auth.DecodeToken(token)
+func (s *Service) VerifyEmail(ctx context.Context, payload VerifyEmailParam) (*SessionToken, error) {
+	selector, verifierHash, err := auth.DecodeToken(payload.Token)
 	if err != nil {
-		return utils.ErrInvalidToken
+		return nil, utils.ErrInvalidToken
 	}
 
 	record, err := s.store.Users.GetVerificationByIdentifier(ctx, selector)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return utils.ErrInvalidToken
+			return nil, utils.ErrInvalidToken
 		}
-		return err
+		return nil, err
 	}
 
 	// check expiry
 	if time.Now().After(record.ExpiresAt) {
-		return utils.ErrTokenExpired
+		return nil, utils.ErrTokenExpired
 	}
 
 	// verify hash
-	hash := sha256.Sum256(verifier)
-	if subtle.ConstantTimeCompare(hash[:], record.Value) != 1 {
-		return utils.ErrInvalidToken
+	if subtle.ConstantTimeCompare(verifierHash, record.Value) != 1 {
+		return nil, utils.ErrInvalidToken
 	}
 
-	// mark user verified + delete token
-	return s.store.WithTx(ctx, func(txStore *store.Store) error {
+	// mark user verified and delete token
+	if err := s.store.WithTx(ctx, func(txStore *store.Store) error {
 		if err := txStore.Users.MarkUserVerified(ctx, record.UserID); err != nil {
 			return err
 		}
 
 		return txStore.Users.DeleteVerificationByUserID(ctx, record.UserID)
-	})
+	}); err != nil {
+		return nil, err
+	}
+
+	sessionToken, err := auth.GenerateSessionToken()
+	if err != nil {
+		return nil, err
+	}
+
+	if err := s.store.Sessions.CreateSession(ctx, sessions.CreateSessionParams{
+		UserID:    record.UserID,
+		Token:     sessionToken.TokenHash,
+		ExpiresAt: time.Now().Add(7 * 24 * time.Hour),
+		IpAddress: pgtype.Text{
+			String: payload.IpAddress,
+			Valid:  true,
+		},
+		UserAgent: pgtype.Text{
+			String: payload.UserAgent,
+			Valid:  true,
+		},
+	}); err != nil {
+		return nil, err
+	}
+
+	return &SessionToken{
+		Token:     sessionToken.Token,
+		TokenHash: sessionToken.TokenHash,
+	}, nil
 }
 
-func (s *Service) SigninUser(ctx context.Context, payload SigninParam) error {
+type SigninParam struct {
+	Email,
+	Password,
+	IPAddress,
+	UserAgent string
+}
+
+type SessionToken struct {
+	Token     string
+	TokenHash []byte
+}
+
+func (s *Service) SigninUser(ctx context.Context, payload SigninParam) (*SessionToken, error) {
 	dbUser, err := s.store.Users.GetUserAndPasswordByEmail(ctx, payload.Email)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return utils.ErrInvalidCredentials
+			return nil, utils.ErrInvalidCredentials
 		}
-		return err
+		return nil, err
 	}
 
 	match, err := s.hasher.Validate(payload.Password, dbUser.Password)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if !match {
-		return utils.ErrInvalidCredentials
+		return nil, utils.ErrInvalidCredentials
 	}
 
 	if !dbUser.VerifiedAt.Valid {
-		return utils.ErrEmailNotVerified
+		return nil, utils.ErrEmailNotVerified
 	}
 
-	return nil
+	sessionToken, err := auth.GenerateSessionToken()
+	if err != nil {
+		return nil, err
+	}
+
+	if err := s.store.Sessions.CreateSession(ctx, sessions.CreateSessionParams{
+		UserID:    dbUser.ID,
+		Token:     sessionToken.TokenHash,
+		ExpiresAt: time.Now().Add(7 * 24 * time.Hour),
+		IpAddress: pgtype.Text{
+			String: payload.IPAddress,
+			Valid:  true,
+		},
+		UserAgent: pgtype.Text{
+			String: payload.UserAgent,
+			Valid:  true,
+		},
+	}); err != nil {
+		return nil, err
+	}
+
+	return &SessionToken{
+		Token:     sessionToken.Token,
+		TokenHash: sessionToken.TokenHash,
+	}, nil
 }
 
 func (s *Service) ResendVerification(ctx context.Context, email string) error {
@@ -263,4 +324,31 @@ func (s *Service) ResendVerification(ctx context.Context, email string) error {
 	})
 
 	return nil
+}
+
+type GetCurrentUserArgs struct {
+	PublicID   string
+	FirstName  string
+	LastName   string
+	Email      string
+	VerifiedAt pgtype.Timestamptz
+	CreatedAt  time.Time
+	UpdatedAt  time.Time
+}
+
+func (s *Service) GetCurrentUser(ctx context.Context, userId int64) (*GetCurrentUserArgs, error) {
+	user, err := s.store.Users.GetUserByInternalID(ctx, userId)
+	if err != nil {
+		return nil, err
+	}
+
+	return &GetCurrentUserArgs{
+		PublicID:   user.PublicID,
+		FirstName:  user.FirstName,
+		LastName:   user.LastName,
+		Email:      user.Email,
+		VerifiedAt: user.VerifiedAt,
+		CreatedAt:  user.CreatedAt,
+		UpdatedAt:  user.UpdatedAt,
+	}, nil
 }

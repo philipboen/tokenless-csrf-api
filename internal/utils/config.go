@@ -12,6 +12,10 @@ var (
 	ErrInvalidToken       = errors.New("invalid token")
 	ErrTokenExpired       = errors.New("token expired")
 	ErrEmailNotVerified   = errors.New("email not verified")
+	ErrForbidden          = errors.New("forbidden request")
+	ErrUnauthorized       = errors.New("unauthorized request")
+	ErrSessionInvalid     = errors.New("session invalid")
+	ErrSessionExpired     = errors.New("session expired")
 )
 
 const (
@@ -23,4 +27,7 @@ const (
 	ErrCodeMissingToken        = "MISSING_TOKEN"
 	ErrCodeInvalidToken        = "INVALID_TOKEN"
 	ErrCodeEmailNotVerified    = "EMAIL_NOT_VERIFIED"
+	ErrCodeForbidden           = "FORBIDDEN"
+	ErrCodeSessionExpired      = "SESSION_EXPIRED"
+	ErrCodeSessionInvalid      = "SESSION_INVALID"
 )

@@ -17,3 +17,12 @@ sql:
         package: "users"
         sql_package: "pgx/v5"
         out: "/internal/store/users"
+  - engine: "postgresql"
+    schema: "./migrations"
+    queries: "/internal/store/sessions/queries.sql"
+    gen:
+      go:
+        package: "sessions"
+        sql_package: "pgx/v5"
+        out: "/internal/store/sessions"
+

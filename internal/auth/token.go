@@ -16,6 +16,11 @@ type Token struct {
 	URLReadyToken string
 }
 
+type SessionToken struct {
+	Token     string
+	TokenHash []byte
+}
+
 func GenerateToken() (*Token, error) {
 	selector, err := gonanoid.New()
 	if err != nil {
@@ -40,7 +45,7 @@ func GenerateToken() (*Token, error) {
 	}, nil
 }
 
-func DecodeToken(encoded string) (selector string, verifier []byte, err error) {
+func DecodeToken(encoded string) (selector string, verifierHash []byte, err error) {
 	raw, err := base64.RawURLEncoding.DecodeString(encoded)
 	if err != nil {
 		return "", nil, err
@@ -56,5 +61,31 @@ func DecodeToken(encoded string) (selector string, verifier []byte, err error) {
 		return "", nil, err
 	}
 
-	return parts[0], verifierBytes, nil
+	hash := sha256.Sum256(verifierBytes)
+
+	return parts[0], hash[:], nil
+}
+
+func GenerateSessionToken() (*SessionToken, error) {
+	b := make([]byte, 32)
+	if _, err := rand.Read(b); err != nil {
+		return nil, err
+	}
+	token := base64.RawURLEncoding.EncodeToString(b)
+	hash := sha256.Sum256(b)
+
+	return &SessionToken{
+		Token:     token,
+		TokenHash: hash[:],
+	}, nil
+}
+
+func DecodeSessionToken(token string) (tokenHash []byte, err error) {
+	b, err := base64.RawURLEncoding.DecodeString(token)
+	if err != nil {
+		return nil, err
+	}
+	hash := sha256.Sum256(b)
+
+	return hash[:], nil
 }
