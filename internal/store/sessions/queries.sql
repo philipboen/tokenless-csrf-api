@@ -8,3 +8,7 @@ WHERE token = $1;
 
 -- name: DeleteSessionByID :exec
 DELETE FROM session WHERE id = $1;
+
+-- name: DeleteSessionByToken :exec
+DELETE FROM session 
+WHERE token = $1;

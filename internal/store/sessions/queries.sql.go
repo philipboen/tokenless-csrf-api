@@ -45,6 +45,16 @@ func (q *Queries) DeleteSessionByID(ctx context.Context, id int64) error {
 	return err
 }
 
+const deleteSessionByToken = `-- name: DeleteSessionByToken :exec
+DELETE FROM session 
+WHERE token = $1
+`
+
+func (q *Queries) DeleteSessionByToken(ctx context.Context, token []byte) error {
+	_, err := q.db.Exec(ctx, deleteSessionByToken, token)
+	return err
+}
+
 const getSessionByToken = `-- name: GetSessionByToken :one
 SELECT id, user_id, token, expires_at, ip_address, user_agent, created_at, updated_at FROM session 
 WHERE token = $1

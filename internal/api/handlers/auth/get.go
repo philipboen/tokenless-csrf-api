@@ -18,18 +18,18 @@ type GetCurrentUserResponse struct {
 
 func (h *Handler) GetCurrentUser() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		userId, ok := middleware.GetUserIDFromContext(r.Context())
+		ctx, cancel := context.WithTimeout(r.Context(), utils.QueryTimeoutDuration)
+		defer cancel()
+
+		userId, ok := middleware.GetUserIDFromContext(ctx)
 		if !ok {
 			utils.InternalServerError(w, r, utils.APIError{
-				Err: errors.New("Failed to retrieve user from context"),
+				Err: errors.New("failed to retrieve user from context"),
 			}, h.logger)
 			return
 		}
 
-		ctx, cancel := context.WithTimeout(r.Context(), utils.QueryTimeoutDuration)
-		defer cancel()
-
-		user, err := h.service.GetCurrentUser(ctx, userId)
+		user, err := h.authService.GetCurrentUser(ctx, userId)
 		if err != nil {
 			utils.InternalServerError(w, r, utils.APIError{
 				Err: err,

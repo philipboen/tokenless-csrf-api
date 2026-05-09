@@ -10,20 +10,23 @@ import (
 )
 
 type Handler struct {
-	logger   *zap.SugaredLogger
-	validate *validator.Validate
-	service  AuthService
+	logger         *zap.SugaredLogger
+	validate       *validator.Validate
+	authService    AuthService
+	sessionService SessionService
 }
 
 func NewHandler(
 	logger *zap.SugaredLogger,
 	validate *validator.Validate,
-	service *serviceauth.Service,
+	authService AuthService,
+	sessionService SessionService,
 ) *Handler {
 	return &Handler{
-		logger:   logger,
-		validate: validate,
-		service:  service,
+		logger:         logger,
+		validate:       validate,
+		authService:    authService,
+		sessionService: sessionService,
 	}
 }
 
@@ -33,4 +36,8 @@ type AuthService interface {
 	ResendVerification(ctx context.Context, email string) error
 	VerifyEmail(ctx context.Context, payload serviceauth.VerifyEmailParam) (*serviceauth.SessionToken, error)
 	GetCurrentUser(ctx context.Context, userId int64) (*serviceauth.GetCurrentUserArgs, error)
+}
+
+type SessionService interface {
+	InvalidateSession(ctx context.Context, token string) error
 }

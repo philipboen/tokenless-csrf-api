@@ -29,6 +29,10 @@ type contextKey string
 
 const ContextKeyUserID = contextKey("userId")
 
+type sessionContextKey string
+
+const ContextKeySessionToken = sessionContextKey("sessionToken")
+
 func (s *SessionAuth) SessionAuthentication(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		cookie, err := r.Cookie("session")
@@ -51,7 +55,8 @@ func (s *SessionAuth) SessionAuthentication(next http.Handler) http.Handler {
 			return
 		}
 
-		newReq := r.WithContext(context.WithValue(r.Context(), ContextKeyUserID, userId))
+		r1 := r.WithContext(context.WithValue(r.Context(), ContextKeyUserID, userId))
+		newReq := r1.WithContext(context.WithValue(r1.Context(), ContextKeySessionToken, cookie.Value))
 		next.ServeHTTP(w, newReq)
 	})
 }
@@ -59,4 +64,9 @@ func (s *SessionAuth) SessionAuthentication(next http.Handler) http.Handler {
 func GetUserIDFromContext(ctx context.Context) (int64, bool) {
 	userId, ok := ctx.Value(ContextKeyUserID).(int64)
 	return userId, ok
+}
+
+func GetSessionTokenFromContext(ctx context.Context) (string, bool) {
+	token, ok := ctx.Value(ContextKeySessionToken).(string)
+	return token, ok
 }

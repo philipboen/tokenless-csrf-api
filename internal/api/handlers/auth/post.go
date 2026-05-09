@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 
+	"github.com/sandoxlabs99/api/internal/middleware"
 	serviceauth "github.com/sandoxlabs99/api/internal/service/auth"
 	"github.com/sandoxlabs99/api/internal/utils"
 )
@@ -50,7 +51,7 @@ func (h *Handler) RegisterUser() http.HandlerFunc {
 		ctx, cancel := context.WithTimeout(r.Context(), utils.QueryTimeoutDuration)
 		defer cancel()
 
-		created, err := h.service.RegisterUser(ctx, serviceauth.RegisterParam{
+		created, err := h.authService.RegisterUser(ctx, serviceauth.RegisterParam{
 			FirstName: payload.FirstName,
 			LastName:  payload.LastName,
 			Email:     payload.Email,
@@ -107,7 +108,7 @@ func (h *Handler) SigninUser() http.HandlerFunc {
 		ctx, cancel := context.WithTimeout(r.Context(), utils.QueryTimeoutDuration)
 		defer cancel()
 
-		session, err := h.service.SigninUser(ctx, serviceauth.SigninParam{
+		session, err := h.authService.SigninUser(ctx, serviceauth.SigninParam{
 			Email:     payload.Email,
 			Password:  payload.Password,
 			IPAddress: r.RemoteAddr,
@@ -123,7 +124,7 @@ func (h *Handler) SigninUser() http.HandlerFunc {
 				}, h.logger)
 
 			case errors.Is(err, utils.ErrEmailNotVerified):
-				err := h.service.ResendVerification(ctx, payload.Email)
+				err := h.authService.ResendVerification(ctx, payload.Email)
 				if err != nil {
 					utils.InternalServerError(w, r, utils.APIError{Err: err}, h.logger)
 					return
@@ -171,7 +172,7 @@ func (h *Handler) VerifyEmail() http.HandlerFunc {
 		ctx, cancel := context.WithTimeout(r.Context(), utils.QueryTimeoutDuration)
 		defer cancel()
 
-		session, err := h.service.VerifyEmail(ctx, serviceauth.VerifyEmailParam{
+		session, err := h.authService.VerifyEmail(ctx, serviceauth.VerifyEmailParam{
 			Token:     payload.Token,
 			IpAddress: r.RemoteAddr,
 			UserAgent: r.UserAgent(),
@@ -207,5 +208,37 @@ func (h *Handler) VerifyEmail() http.HandlerFunc {
 		})
 
 		w.WriteHeader(http.StatusOK)
+	}
+}
+
+func (h *Handler) LogoutUser() http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		ctx, cancel := context.WithTimeout(r.Context(), utils.QueryTimeoutDuration)
+		defer cancel()
+
+		sessionToken, ok := middleware.GetSessionTokenFromContext(ctx)
+		if !ok {
+			utils.InternalServerError(w, r, utils.APIError{
+				Err: errors.New("failed to retrieve session token from context"),
+			}, h.logger)
+			return
+		}
+
+		if err := h.sessionService.InvalidateSession(ctx, sessionToken); err != nil {
+			utils.InternalServerError(w, r, utils.APIError{Err: err}, h.logger)
+			return
+		}
+
+		http.SetCookie(w, &http.Cookie{
+			Name:     "session",
+			Value:    "",
+			Path:     "/",
+			HttpOnly: true,
+			Secure:   false,
+			SameSite: http.SameSiteLaxMode,
+			MaxAge:   0,
+		})
+
+		w.WriteHeader(http.StatusNoContent)
 	}
 }

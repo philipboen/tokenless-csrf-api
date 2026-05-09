@@ -19,8 +19,8 @@ func (a *App) registerRoutes() {
 	a.Router.Use(middleware.ZapRecoverer(a.Deps.Logger))
 
 	a.Router.Use(
-		middleware.FetchMetadataPolicy,
-		middleware.OriginRefererPolicy(a.Config.WEB_URL),
+		middleware.FetchMetadataPolicy(a.Deps.Logger),
+		middleware.OriginRefererPolicy(a.Config.WEB_URL, a.Deps.Logger),
 	)
 	a.Router.Use(cors.Handler(cors.Options{
 		AllowedOrigins:   []string{a.Config.WEB_URL},
@@ -29,7 +29,7 @@ func (a *App) registerRoutes() {
 		AllowCredentials: true,
 		MaxAge:           300,
 	}))
-	a.Router.Use(middleware.ForcePreflight)
+	a.Router.Use(middleware.ForcePreflight(a.Deps.Logger))
 
 	basePath := fmt.Sprintf("/api/%s", a.Config.ApiVersion)
 

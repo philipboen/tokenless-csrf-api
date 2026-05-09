@@ -1,0 +1,1 @@
+DROP INDEX IF EXISTS idx_verification_user_id;

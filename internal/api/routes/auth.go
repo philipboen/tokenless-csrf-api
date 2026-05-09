@@ -18,10 +18,10 @@ func RegisterAuthRoutes(r chi.Router, deps *shared.Dependencies, cfg *vars.Confi
 			AppName:         cfg.AppName,
 			Address:         cfg.Mail_Verification_URL,
 		})
-	handler := auth.NewHandler(deps.Logger, deps.Validate, authsvc)
 
 	sessionSvc := serviceSession.NewService(deps.Store)
 	sessionAuth := middleware.NewSessionAuth(sessionSvc, deps.Logger)
+	handler := auth.NewHandler(deps.Logger, deps.Validate, authsvc, sessionSvc)
 
 	r.Route("/auth", func(r chi.Router) {
 		r.Post("/register", handler.RegisterUser())
@@ -33,6 +33,7 @@ func RegisterAuthRoutes(r chi.Router, deps *shared.Dependencies, cfg *vars.Confi
 		r.Group(func(r chi.Router) {
 			r.Use(sessionAuth.SessionAuthentication)
 			r.Get("/me", handler.GetCurrentUser())
+			r.Post("/logout", handler.LogoutUser())
 		})
 	})
 }

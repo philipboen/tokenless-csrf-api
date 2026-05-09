@@ -41,3 +41,12 @@ func (s *Service) ValidateSession(ctx context.Context, token string) (userId int
 
 	return session.UserID, nil
 }
+
+func (s *Service) InvalidateSession(ctx context.Context, token string) error {
+	tokenHash, err := auth.DecodeSessionToken(token)
+	if err != nil {
+		return err
+	}
+
+	return s.store.Sessions.DeleteSessionByToken(ctx, tokenHash)
+}
