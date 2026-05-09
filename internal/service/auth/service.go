@@ -21,7 +21,7 @@ import (
 )
 
 type Service struct {
-	store           *store.Store
+	store           store.DBStore
 	hasher          hasher.Client
 	mailer          mailer.Client
 	mailWorker      *mailer.Worker
@@ -37,7 +37,7 @@ type Config struct {
 }
 
 func NewService(
-	store *store.Store,
+	store store.DBStore,
 	hasher hasher.Client,
 	mailer mailer.Client,
 	mailWorker *mailer.Worker,
@@ -72,7 +72,7 @@ func (s *Service) RegisterUser(ctx context.Context, payload RegisterParam) (*Reg
 
 	// Fail fast on email already exists before touching the transaction.
 	// The unique constraint inside the transaction handles the rare concurrent case.
-	_, err := s.store.Users.GetUserByEmail(ctx, payload.Email)
+	_, err := s.store.Users().GetUserByEmail(ctx, payload.Email)
 	if err == nil {
 		return nil, utils.ErrDuplicateEmail
 	}
@@ -85,7 +85,7 @@ func (s *Service) RegisterUser(ctx context.Context, payload RegisterParam) (*Reg
 		tokenData *auth.Token
 	)
 
-	if err = s.store.WithTx(ctx, func(txStore *store.Store) error {
+	if err = s.store.WithTx(ctx, func(txStore store.DBStore) error {
 		passwordHash, err := s.hasher.Hash(payload.Password)
 		if err != nil {
 			return err
@@ -96,7 +96,7 @@ func (s *Service) RegisterUser(ctx context.Context, payload RegisterParam) (*Reg
 			return err
 		}
 
-		dbUser, err = txStore.Users.CreateUser(ctx, users.CreateUserParams{
+		dbUser, err = txStore.Users().CreateUser(ctx, users.CreateUserParams{
 			PublicID:  publicID,
 			FirstName: payload.FirstName,
 			LastName:  payload.LastName,
@@ -115,7 +115,7 @@ func (s *Service) RegisterUser(ctx context.Context, payload RegisterParam) (*Reg
 			return err
 		}
 
-		return txStore.Users.CreateVerification(ctx, users.CreateVerificationParams{
+		return txStore.Users().CreateVerification(ctx, users.CreateVerificationParams{
 			UserID:     dbUser.ID,
 			Identifier: tokenData.Selector,
 			Value:      tokenData.VerifierHash,
@@ -161,7 +161,7 @@ func (s *Service) VerifyEmail(ctx context.Context, payload VerifyEmailParam) (*S
 		return nil, utils.ErrInvalidToken
 	}
 
-	record, err := s.store.Users.GetVerificationByIdentifier(ctx, selector)
+	record, err := s.store.Users().GetVerificationByIdentifier(ctx, selector)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, utils.ErrInvalidToken
@@ -180,12 +180,12 @@ func (s *Service) VerifyEmail(ctx context.Context, payload VerifyEmailParam) (*S
 	}
 
 	// mark user verified and delete token
-	if err := s.store.WithTx(ctx, func(txStore *store.Store) error {
-		if err := txStore.Users.MarkUserVerified(ctx, record.UserID); err != nil {
+	if err := s.store.WithTx(ctx, func(txStore store.DBStore) error {
+		if err := txStore.Users().MarkUserVerified(ctx, record.UserID); err != nil {
 			return err
 		}
 
-		return txStore.Users.DeleteVerificationByUserID(ctx, record.UserID)
+		return txStore.Users().DeleteVerificationByUserID(ctx, record.UserID)
 	}); err != nil {
 		return nil, err
 	}
@@ -195,7 +195,7 @@ func (s *Service) VerifyEmail(ctx context.Context, payload VerifyEmailParam) (*S
 		return nil, err
 	}
 
-	if err := s.store.Sessions.CreateSession(ctx, sessions.CreateSessionParams{
+	if err := s.store.Sessions().CreateSession(ctx, sessions.CreateSessionParams{
 		UserID:    record.UserID,
 		Token:     sessionToken.TokenHash,
 		ExpiresAt: time.Now().Add(7 * 24 * time.Hour),
@@ -230,7 +230,7 @@ type SessionToken struct {
 }
 
 func (s *Service) SigninUser(ctx context.Context, payload SigninParam) (*SessionToken, error) {
-	dbUser, err := s.store.Users.GetUserAndPasswordByEmail(ctx, payload.Email)
+	dbUser, err := s.store.Users().GetUserAndPasswordByEmail(ctx, payload.Email)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, utils.ErrInvalidCredentials
@@ -255,7 +255,7 @@ func (s *Service) SigninUser(ctx context.Context, payload SigninParam) (*Session
 		return nil, err
 	}
 
-	if err := s.store.Sessions.CreateSession(ctx, sessions.CreateSessionParams{
+	if err := s.store.Sessions().CreateSession(ctx, sessions.CreateSessionParams{
 		UserID:    dbUser.ID,
 		Token:     sessionToken.TokenHash,
 		ExpiresAt: time.Now().Add(7 * 24 * time.Hour),
@@ -279,7 +279,7 @@ func (s *Service) SigninUser(ctx context.Context, payload SigninParam) (*Session
 
 func (s *Service) ResendVerification(ctx context.Context, email string) error {
 	reqID := middleware.GetReqID(ctx)
-	user, err := s.store.Users.GetUserByEmail(ctx, email)
+	user, err := s.store.Users().GetUserByEmail(ctx, email)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil
@@ -289,9 +289,9 @@ func (s *Service) ResendVerification(ctx context.Context, email string) error {
 
 	var tokenData *auth.Token
 
-	err = s.store.WithTx(ctx, func(txStore *store.Store) error {
+	err = s.store.WithTx(ctx, func(txStore store.DBStore) error {
 		// clearing old tokens
-		if err := txStore.Users.DeleteVerificationByUserID(ctx, user.ID); err != nil {
+		if err := txStore.Users().DeleteVerificationByUserID(ctx, user.ID); err != nil {
 			return err
 		}
 
@@ -300,7 +300,7 @@ func (s *Service) ResendVerification(ctx context.Context, email string) error {
 			return err
 		}
 
-		return txStore.Users.CreateVerification(ctx, users.CreateVerificationParams{
+		return txStore.Users().CreateVerification(ctx, users.CreateVerificationParams{
 			UserID:     user.ID,
 			Identifier: tokenData.Selector,
 			Value:      tokenData.VerifierHash,
@@ -337,7 +337,7 @@ type GetCurrentUserArgs struct {
 }
 
 func (s *Service) GetCurrentUser(ctx context.Context, userId int64) (*GetCurrentUserArgs, error) {
-	user, err := s.store.Users.GetUserByInternalID(ctx, userId)
+	user, err := s.store.Users().GetUserByInternalID(ctx, userId)
 	if err != nil {
 		return nil, err
 	}

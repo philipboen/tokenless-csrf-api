@@ -17,6 +17,7 @@ sql:
         package: "users"
         sql_package: "pgx/v5"
         out: "/internal/store/users"
+        emit_interface: true
   - engine: "postgresql"
     schema: "./migrations"
     queries: "/internal/store/sessions/queries.sql"
@@ -25,4 +26,4 @@ sql:
         package: "sessions"
         sql_package: "pgx/v5"
         out: "/internal/store/sessions"
-
+        emit_interface: true

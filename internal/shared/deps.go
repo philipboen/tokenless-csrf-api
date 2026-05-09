@@ -12,7 +12,7 @@ import (
 type Dependencies struct {
 	Logger       *zap.SugaredLogger
 	DB           *pgxpool.Pool
-	Store        *store.Store
+	Store        store.DBStore
 	Validate     *validator.Validate
 	Mailer       mailer.Client
 	MailerWorker *mailer.Worker

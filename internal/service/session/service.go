@@ -10,11 +10,11 @@ import (
 )
 
 type Service struct {
-	store *store.Store
+	store store.DBStore
 }
 
 func NewService(
-	store *store.Store,
+	store store.DBStore,
 ) *Service {
 	return &Service{
 		store: store,
@@ -27,13 +27,13 @@ func (s *Service) ValidateSession(ctx context.Context, token string) (userId int
 		return 0, err
 	}
 
-	session, err := s.store.Sessions.GetSessionByToken(ctx, tokenHash)
+	session, err := s.store.Sessions().GetSessionByToken(ctx, tokenHash)
 	if err != nil {
 		return 0, err
 	}
 
 	if session.ExpiresAt.Before(time.Now()) {
-		if err := s.store.Sessions.DeleteSessionByID(ctx, session.ID); err != nil {
+		if err := s.store.Sessions().DeleteSessionByID(ctx, session.ID); err != nil {
 			return 0, err
 		}
 		return 0, utils.ErrSessionExpired
@@ -48,5 +48,5 @@ func (s *Service) InvalidateSession(ctx context.Context, token string) error {
 		return err
 	}
 
-	return s.store.Sessions.DeleteSessionByToken(ctx, tokenHash)
+	return s.store.Sessions().DeleteSessionByToken(ctx, tokenHash)
 }

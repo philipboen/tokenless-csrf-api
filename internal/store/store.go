@@ -8,30 +8,46 @@ import (
 	"github.com/sandoxlabs99/api/internal/store/users"
 )
 
-type Store struct {
-	db       *pgxpool.Pool
-	Users    *users.Queries
-	Sessions *sessions.Queries
+// DBStore is the interface that all services will use.
+type DBStore interface {
+	Users() users.Querier
+	Sessions() sessions.Querier
+	WithTx(ctx context.Context, fn func(tx DBStore) error) error
 }
 
-func NewStore(pool *pgxpool.Pool) *Store {
+type Store struct {
+	db       *pgxpool.Pool
+	users    users.Querier
+	sessions sessions.Querier
+}
+
+// Guarantee Store satisfies DBStore at compile time
+var _ DBStore = (*Store)(nil)
+
+func NewStore(pool *pgxpool.Pool) DBStore {
 	return &Store{
 		db:       pool,
-		Users:    users.New(pool),
-		Sessions: sessions.New(pool),
+		users:    users.New(pool),
+		sessions: sessions.New(pool),
 	}
 }
 
-func (s *Store) WithTx(ctx context.Context, fn func(txStore *Store) error) error {
+// Getters for the query interfaces
+func (s *Store) Users() users.Querier       { return s.users }
+func (s *Store) Sessions() sessions.Querier { return s.sessions }
+
+// WithTx executes the provided function within a database transaction. If the function returns an error, the transaction is rolled back. If it succeeds, the transaction is committed.
+func (s *Store) WithTx(ctx context.Context, fn func(tx DBStore) error) error {
 	tx, err := s.db.Begin(ctx)
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback(ctx)
 
+	// Re-initialize queries but bind them to the transaction (tx)
 	txStore := &Store{
-		Users:    s.Users.WithTx(tx),
-		Sessions: s.Sessions.WithTx(tx),
+		users:    users.New(tx),
+		sessions: sessions.New(tx),
 	}
 
 	if err := fn(txStore); err != nil {
