@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"embed"
 	"os"
 	"os/signal"
 	"syscall"
@@ -13,11 +12,8 @@ import (
 
 var TagVersion string = "1.0.0"
 
-//go:embed migrations/*sql
-var migrations embed.FS
-
 func main() {
-	application := app.New(TagVersion, migrations)
+	application := app.New(TagVersion)
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()

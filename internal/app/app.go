@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io/fs"
 	"net/http"
 	"time"
 
@@ -24,10 +23,9 @@ type App struct {
 	Deps       *shared.Dependencies
 	TagVersion string
 	Config     *vars.Config
-	migrations fs.FS
 }
 
-func New(tagVersion string, migrations fs.FS) *App {
+func New(tagVersion string) *App {
 	logger := zap.Must(zap.NewProduction()).Sugar()
 
 	cfg, err := vars.Load()
@@ -64,14 +62,13 @@ func New(tagVersion string, migrations fs.FS) *App {
 		Deps:       deps,
 		TagVersion: tagVersion,
 		Config:     cfg,
-		migrations: migrations,
 	}
 
 	return app
 }
 
 func (a *App) Start(ctx context.Context) error {
-	pool, err := db.DBConnect(ctx, a.Config.DB_URL, a.Config.PoolCfg, a.Config.AppEnv, a.migrations, a.Deps.Logger)
+	pool, err := db.DBConnect(ctx, a.Config.DB_URL, a.Config.PoolCfg, a.Config.AppEnv, a.Deps.Logger)
 	if err != nil {
 		a.Deps.Logger.Fatalf("failed to connect to DB: %v", err)
 	}

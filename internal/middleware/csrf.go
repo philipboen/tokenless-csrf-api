@@ -29,7 +29,7 @@ func FetchMetadataPolicy(logger *zap.SugaredLogger) func(http.Handler) http.Hand
 				return
 			}
 
-			if site == "same-origin" || site == "same-site" || site == "none" {
+			if site == "same-origin" || site == "same-site" {
 				next.ServeHTTP(w, r)
 				return
 			}
