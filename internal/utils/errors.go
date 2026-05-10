@@ -105,3 +105,27 @@ func ForbiddenErrorResponse(w http.ResponseWriter, r *http.Request, apiErr APIEr
 
 	writeJSONError(w, http.StatusForbidden, code, message)
 }
+
+func TooManyRequestsResponse(w http.ResponseWriter, r *http.Request, apiErr APIError, retryAfter int, logger *zap.SugaredLogger) {
+	reqID := middleware.GetReqID(r.Context())
+	logger.Warnw(
+		"too many requests error",
+		"method", r.Method,
+		"path", r.URL.Path,
+		"request_id", reqID,
+		"error", apiErr.Err.Error(),
+	)
+
+	message := apiErr.Err.Error()
+	if apiErr.Message != "" {
+		message = apiErr.Message
+	}
+
+	code := ErrCodeTooManyRequests
+	if apiErr.Code != "" {
+		code = apiErr.Code
+	}
+
+	w.Header().Set("Retry-After", fmt.Sprintf("%d", retryAfter))
+	writeJSONError(w, http.StatusTooManyRequests, code, message)
+}

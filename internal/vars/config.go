@@ -5,6 +5,7 @@ import (
 
 	"github.com/joho/godotenv"
 	"github.com/sandoxlabs99/api/internal/vars/env"
+	"golang.org/x/time/rate"
 )
 
 type Config struct {
@@ -15,10 +16,12 @@ type Config struct {
 	WEB_URL,
 	Mail_Verification_URL,
 	AppName string
-	PoolCfg       PoolCfg
-	MailCfg       ResendMailCfg
-	MailWorkerCfg MailWorkerCfg
-	ScryptCfg     ScryptCfg
+	PoolCfg            PoolCfg
+	MailCfg            ResendMailCfg
+	MailWorkerCfg      MailWorkerCfg
+	ScryptCfg          ScryptCfg
+	AppRateLimiterCfg  AppRateLimiterCfg
+	AuthRateLimiterCfg AuthRateLimiterCfg
 }
 
 type PoolCfg struct {
@@ -49,6 +52,16 @@ type ScryptCfg struct {
 	P,
 	KeyLen,
 	SaltLen int
+}
+
+type AppRateLimiterCfg struct {
+	Average rate.Limit
+	Burst   int
+}
+
+type AuthRateLimiterCfg struct {
+	Average rate.Limit
+	Burst   int
 }
 
 func Load() (*Config, error) {
@@ -166,6 +179,17 @@ func Load() (*Config, error) {
 			P:       SCRYPT_P,
 			KeyLen:  SCRYPT_KEYLEN,
 			SaltLen: SCRYPT_SALTLEN,
+		},
+		// recommended is 100req/s and burst of 200 for general API endpoints,
+		// but we can adjust based on expected traffic and server capacity
+		AppRateLimiterCfg: AppRateLimiterCfg{
+			Average: rate.Limit(5),
+			Burst:   10,
+		},
+		// stricter limits for auth endpoints to prevent abuse
+		AuthRateLimiterCfg: AuthRateLimiterCfg{
+			Average: rate.Limit(2),
+			Burst:   5,
 		},
 	}
 

@@ -18,6 +18,12 @@ func (a *App) registerRoutes() {
 	a.Router.Use(middleware.ZapLogger(a.Deps.Logger))
 	a.Router.Use(middleware.ZapRecoverer(a.Deps.Logger))
 
+	a.Router.Use(middleware.AppRateLimiter(
+		a.Config.AppRateLimiterCfg.Average,
+		a.Config.AppRateLimiterCfg.Burst,
+		a.Deps.Logger,
+	))
+
 	a.Router.Use(
 		middleware.FetchMetadataPolicy(a.Deps.Logger),
 		middleware.OriginRefererPolicy(a.Config.WEB_URL, a.Deps.Logger),

@@ -12,6 +12,7 @@ import (
 	"github.com/sandoxlabs99/api/internal/auth/hasher"
 	"github.com/sandoxlabs99/api/internal/db"
 	"github.com/sandoxlabs99/api/internal/mailer"
+	"github.com/sandoxlabs99/api/internal/ratelimiter"
 	"github.com/sandoxlabs99/api/internal/shared"
 	"github.com/sandoxlabs99/api/internal/store"
 	"github.com/sandoxlabs99/api/internal/vars"
@@ -47,12 +48,15 @@ func New(tagVersion string) *App {
 
 	mailWorker := mailer.NewWorker(cfg.MailWorkerCfg.BufferSize, cfg.MailWorkerCfg.WorkerCount, cfg.MailWorkerCfg.MaxRetries, cfg.MailWorkerCfg.PerAttemptTimeout, resendClient, logger)
 
+	authRateLimiter := ratelimiter.NewXTimeRateLimiter(cfg.AuthRateLimiterCfg.Average, cfg.AuthRateLimiterCfg.Burst)
+
 	deps := &shared.Dependencies{
 		Logger:       logger,
 		Validate:     validate,
 		Mailer:       resendClient,
 		MailerWorker: mailWorker,
 		Hasher:       scryptClient,
+		RateLimiter:  authRateLimiter,
 	}
 
 	r := chi.NewRouter()

@@ -16,6 +16,7 @@ var (
 	ErrUnauthorized       = errors.New("unauthorized request")
 	ErrSessionInvalid     = errors.New("session invalid")
 	ErrSessionExpired     = errors.New("session expired")
+	ErrTooManyRequests    = errors.New("too many requests")
 )
 
 const (
@@ -30,4 +31,5 @@ const (
 	ErrCodeForbidden           = "FORBIDDEN"
 	ErrCodeSessionExpired      = "SESSION_EXPIRED"
 	ErrCodeSessionInvalid      = "SESSION_INVALID"
+	ErrCodeTooManyRequests     = "TOO_MANY_REQUESTS"
 )

@@ -50,3 +50,36 @@ migrate-force:
 [group('golang-migrate')]
 migrate-drop:
     migrate -path={{migration-path}} -database={{database-url}} drop
+
+
+client-url := "http://localhost:4173"
+benchmark-url := "http://localhost:4000/api/v1"
+session-token := "DuPNNynPkPRERYwQCsgW8jGjkTaJ3uO-8dzQCTB5Uws"
+sec-fetch-site := "same-site"
+# /health endpoint benchmark
+[group('autocannon')]
+benchmark1:
+    autocannon \
+        -m GET \
+        -H "Sec-Fetch-Site: {{sec-fetch-site}}" \
+        -H "Origin: {{client-url}}" \
+        -M 3 \
+        -d 10 \
+        -c 4 \
+        --renderStatusCodes \
+        {{benchmark-url}}/health
+        
+# /auth/me endpoint benchmark
+[group('autocannon')]
+benchmark2:
+    autocannon \
+        -m GET \
+        -H "Sec-Fetch-Site: {{sec-fetch-site}}" \
+        -H "Origin: {{client-url}}" \
+        -H "Cookie: session={{session-token}}" \
+        -M 6 \
+        -d 10 \
+        -c 2 \
+        --renderStatusCodes \
+        --latency \
+        {{benchmark-url}}/auth/me
