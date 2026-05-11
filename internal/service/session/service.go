@@ -4,9 +4,9 @@ import (
 	"context"
 	"time"
 
-	"github.com/sandoxlabs99/api/internal/auth"
-	"github.com/sandoxlabs99/api/internal/store"
-	"github.com/sandoxlabs99/api/internal/utils"
+	"github.com/philipboen/tokenless-csrf-api/internal/auth"
+	"github.com/philipboen/tokenless-csrf-api/internal/store"
+	"github.com/philipboen/tokenless-csrf-api/internal/utils"
 )
 
 type Service struct {

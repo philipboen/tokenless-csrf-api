@@ -5,7 +5,7 @@ import (
 	"fmt"
 
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/sandoxlabs99/api/internal/vars"
+	"github.com/philipboen/tokenless-csrf-api/internal/vars"
 	"go.uber.org/zap"
 )
 

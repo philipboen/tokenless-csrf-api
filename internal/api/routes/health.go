@@ -2,9 +2,9 @@ package routes
 
 import (
 	"github.com/go-chi/chi/v5"
-	"github.com/sandoxlabs99/api/internal/api/handlers/health"
-	"github.com/sandoxlabs99/api/internal/shared"
-	"github.com/sandoxlabs99/api/internal/vars"
+	"github.com/philipboen/tokenless-csrf-api/internal/api/handlers/health"
+	"github.com/philipboen/tokenless-csrf-api/internal/shared"
+	"github.com/philipboen/tokenless-csrf-api/internal/vars"
 )
 
 func RegisterHealthRoutes(r chi.Router, deps *shared.Dependencies, cfg *vars.Config, tagVersion string) {

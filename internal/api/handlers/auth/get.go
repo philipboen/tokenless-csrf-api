@@ -5,8 +5,8 @@ import (
 	"errors"
 	"net/http"
 
-	"github.com/sandoxlabs99/api/internal/middleware"
-	"github.com/sandoxlabs99/api/internal/utils"
+	"github.com/philipboen/tokenless-csrf-api/internal/middleware"
+	"github.com/philipboen/tokenless-csrf-api/internal/utils"
 )
 
 type GetCurrentUserResponse struct {

@@ -4,7 +4,7 @@ import (
 	"time"
 
 	"github.com/joho/godotenv"
-	"github.com/sandoxlabs99/api/internal/vars/env"
+	"github.com/philipboen/tokenless-csrf-api/internal/vars/env"
 	"golang.org/x/time/rate"
 )
 

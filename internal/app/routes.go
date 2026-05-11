@@ -5,8 +5,8 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/cors"
-	"github.com/sandoxlabs99/api/internal/api/routes"
-	"github.com/sandoxlabs99/api/internal/middleware"
+	"github.com/philipboen/tokenless-csrf-api/internal/api/routes"
+	"github.com/philipboen/tokenless-csrf-api/internal/middleware"
 
 	chiMiddleware "github.com/go-chi/chi/v5/middleware"
 )

@@ -9,13 +9,13 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/go-playground/validator/v10"
-	"github.com/sandoxlabs99/api/internal/auth/hasher"
-	"github.com/sandoxlabs99/api/internal/db"
-	"github.com/sandoxlabs99/api/internal/mailer"
-	"github.com/sandoxlabs99/api/internal/ratelimiter"
-	"github.com/sandoxlabs99/api/internal/shared"
-	"github.com/sandoxlabs99/api/internal/store"
-	"github.com/sandoxlabs99/api/internal/vars"
+	"github.com/philipboen/tokenless-csrf-api/internal/auth/hasher"
+	"github.com/philipboen/tokenless-csrf-api/internal/db"
+	"github.com/philipboen/tokenless-csrf-api/internal/mailer"
+	"github.com/philipboen/tokenless-csrf-api/internal/ratelimiter"
+	"github.com/philipboen/tokenless-csrf-api/internal/shared"
+	"github.com/philipboen/tokenless-csrf-api/internal/store"
+	"github.com/philipboen/tokenless-csrf-api/internal/vars"
 	"go.uber.org/zap"
 )
 

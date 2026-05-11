@@ -6,7 +6,7 @@ import (
 	"github.com/go-playground/validator/v10"
 	"go.uber.org/zap"
 
-	serviceauth "github.com/sandoxlabs99/api/internal/service/auth"
+	serviceauth "github.com/philipboen/tokenless-csrf-api/internal/service/auth"
 )
 
 type Handler struct {

@@ -3,8 +3,8 @@ package middleware
 import (
 	"net/http"
 
-	"github.com/sandoxlabs99/api/internal/ratelimiter"
-	"github.com/sandoxlabs99/api/internal/utils"
+	"github.com/philipboen/tokenless-csrf-api/internal/ratelimiter"
+	"github.com/philipboen/tokenless-csrf-api/internal/utils"
 	"go.uber.org/zap"
 	"golang.org/x/time/rate"
 )

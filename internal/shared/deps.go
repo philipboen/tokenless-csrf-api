@@ -3,10 +3,10 @@ package shared
 import (
 	"github.com/go-playground/validator/v10"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/sandoxlabs99/api/internal/auth/hasher"
-	"github.com/sandoxlabs99/api/internal/mailer"
-	"github.com/sandoxlabs99/api/internal/ratelimiter"
-	"github.com/sandoxlabs99/api/internal/store"
+	"github.com/philipboen/tokenless-csrf-api/internal/auth/hasher"
+	"github.com/philipboen/tokenless-csrf-api/internal/mailer"
+	"github.com/philipboen/tokenless-csrf-api/internal/ratelimiter"
+	"github.com/philipboen/tokenless-csrf-api/internal/store"
 	"go.uber.org/zap"
 )
 

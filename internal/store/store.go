@@ -4,8 +4,8 @@ import (
 	"context"
 
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/sandoxlabs99/api/internal/store/sessions"
-	"github.com/sandoxlabs99/api/internal/store/users"
+	"github.com/philipboen/tokenless-csrf-api/internal/store/sessions"
+	"github.com/philipboen/tokenless-csrf-api/internal/store/users"
 )
 
 // DBStore is the interface that all services will use.

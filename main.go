@@ -6,7 +6,7 @@ import (
 	"os/signal"
 	"syscall"
 
-	"github.com/sandoxlabs99/api/internal/app"
+	"github.com/philipboen/tokenless-csrf-api/internal/app"
 	"go.uber.org/zap"
 )
 

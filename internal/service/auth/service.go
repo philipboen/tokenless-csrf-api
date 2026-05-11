@@ -11,13 +11,13 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 	gonanoid "github.com/matoous/go-nanoid/v2"
-	"github.com/sandoxlabs99/api/internal/auth"
-	"github.com/sandoxlabs99/api/internal/auth/hasher"
-	"github.com/sandoxlabs99/api/internal/mailer"
-	"github.com/sandoxlabs99/api/internal/store"
-	"github.com/sandoxlabs99/api/internal/store/sessions"
-	"github.com/sandoxlabs99/api/internal/store/users"
-	"github.com/sandoxlabs99/api/internal/utils"
+	"github.com/philipboen/tokenless-csrf-api/internal/auth"
+	"github.com/philipboen/tokenless-csrf-api/internal/auth/hasher"
+	"github.com/philipboen/tokenless-csrf-api/internal/mailer"
+	"github.com/philipboen/tokenless-csrf-api/internal/store"
+	"github.com/philipboen/tokenless-csrf-api/internal/store/sessions"
+	"github.com/philipboen/tokenless-csrf-api/internal/store/users"
+	"github.com/philipboen/tokenless-csrf-api/internal/utils"
 )
 
 type Service struct {

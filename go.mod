@@ -1,4 +1,4 @@
-module github.com/sandoxlabs99/api
+module github.com/philipboen/tokenless-csrf-api
 
 go 1.25.6
 

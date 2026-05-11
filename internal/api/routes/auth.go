@@ -2,12 +2,12 @@ package routes
 
 import (
 	"github.com/go-chi/chi/v5"
-	"github.com/sandoxlabs99/api/internal/api/handlers/auth"
-	"github.com/sandoxlabs99/api/internal/middleware"
-	serviceAuth "github.com/sandoxlabs99/api/internal/service/auth"
-	serviceSession "github.com/sandoxlabs99/api/internal/service/session"
-	"github.com/sandoxlabs99/api/internal/shared"
-	"github.com/sandoxlabs99/api/internal/vars"
+	"github.com/philipboen/tokenless-csrf-api/internal/api/handlers/auth"
+	"github.com/philipboen/tokenless-csrf-api/internal/middleware"
+	serviceAuth "github.com/philipboen/tokenless-csrf-api/internal/service/auth"
+	serviceSession "github.com/philipboen/tokenless-csrf-api/internal/service/session"
+	"github.com/philipboen/tokenless-csrf-api/internal/shared"
+	"github.com/philipboen/tokenless-csrf-api/internal/vars"
 )
 
 func RegisterAuthRoutes(r chi.Router, deps *shared.Dependencies, cfg *vars.Config) {

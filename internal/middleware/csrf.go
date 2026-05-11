@@ -6,7 +6,7 @@ import (
 	"net/url"
 	"strings"
 
-	"github.com/sandoxlabs99/api/internal/utils"
+	"github.com/philipboen/tokenless-csrf-api/internal/utils"
 	"go.uber.org/zap"
 )
 

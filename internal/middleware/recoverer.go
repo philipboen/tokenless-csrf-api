@@ -6,7 +6,7 @@ import (
 	"runtime/debug"
 
 	chiMiddleware "github.com/go-chi/chi/v5/middleware"
-	"github.com/sandoxlabs99/api/internal/utils"
+	"github.com/philipboen/tokenless-csrf-api/internal/utils"
 	"go.uber.org/zap"
 )
 
