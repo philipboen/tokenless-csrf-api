@@ -1,17 +1,20 @@
-# starts the DB container in detached mode and builds the image if necessary
-[group('docker')]
-db-up:
-    docker compose up -d --build
+tag := `git describe --tags --always`
 
-# stops and removes the DB container
+# starts the DB, applies migrations and runs the go api
 [group('docker')]
-db-down:
+svc-up:
+    docker compose build --build-arg TagVersion={{tag}}
+    docker compose up -d
+
+# stops the docker compose services
+[group('docker')]
+svc-down:
     docker compose down
 
 # connects to the DB container and opens psql shell
 [group('docker')]
 db-exec db:
-    docker exec -it test-auth psql -U admin -d {{db}}
+    docker exec -it auth-db psql -U admin -d {{db}}
 
 [group('golang')]
 go-fmt:

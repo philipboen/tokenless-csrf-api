@@ -2,7 +2,7 @@ services:
   postgres:
     image: postgres:18.0-alpine3.22
     restart: unless-stopped
-    container_name: test-auth
+    container_name: auth-db
     ports:
       - "5432:5432"
     environment:
@@ -19,7 +19,7 @@ services:
 
   migrate:
     image: migrate/migrate:v4.19.1
-    container_name: test-auth-migrate
+    container_name: auth-migrate
     depends_on:
       postgres:
         condition: service_healthy
@@ -30,5 +30,34 @@ services:
       - -database=postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}?sslmode=disable
       - up
 
+  api:
+    build:
+      context: .
+      args:
+        TagVersion: ${TAG_VERSION:-dev}
+    container_name: auth-api
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+
+    environment:
+      APP_ENV: ${APP_ENV}
+      LISTEN_ADDR: ${LISTEN_ADDR}
+      WEB_URL: ${WEB_URL}
+      MAIL_VERIFICATION_PATH: ${MAIL_VERIFICATION_PATH}
+
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      DB_URL: ${DB_URL}
+
+      APP_NAME: ${APP_NAME}
+      FROM_EMAIL: ${FROM_EMAIL}
+      RESEND_API_KEY: ${RESEND_API_KEY}
+
+    ports:
+      - "${HOST_PORT:-8080}:${LISTEN_PORT:-8080}"
 volumes:
   db-data:

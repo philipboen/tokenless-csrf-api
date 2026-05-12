@@ -14,23 +14,18 @@ It focuses on modern browser-native CSRF defenses using request metadata, strict
 ### Setup & Running
 
 1. **Environment Variables:**
-   Create a `.env` file in the project root. Refer to `internal/vars/config.go` for the required env variables.
+   Create a `.env` file in the project root. Refer to `compose.yaml` service environment specifications and `internal/vars/config.go` for the required env variables.
 
-2. **Start the Database:**
-   Use the included `just` target to spin up the PostgreSQL database via Docker Compose:
+2. **Build and Start Services:**
+   Use the included `just` target to build and start the services via Docker Compose:
 
    ```bash
-   just db-up
+   just svc-up
    ```
 
-   _(Or run `docker compose up -d` manually)_
+   _(Or run `docker compose build --build-arg TagVersion=$(git describe --tags --always)` and `docker compose up -d` manually)_
 
-3. **Run the Application:**
-   You can run the API directly using `just`:
-   ```bash
-   just go-run
-   ```
-   _(Or use `go run ./...` or `air` for hot-reloading if configured)_
+   If you want to run directly through `go run ./...` or use `air` in local development, you have to ensure the database is up and running, and the migrations are applied before starting the API.
 
 #### Application Stack
 
