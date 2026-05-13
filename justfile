@@ -1,10 +1,24 @@
 tag := `git describe --tags --always`
 
-# starts the DB, applies migrations and runs the go api
+# builds the docker image for the go api
 [group('docker')]
-svc-up:
-    docker compose build --build-arg TagVersion={{tag}}
-    docker compose up -d
+svc-build:
+    docker build \
+    --build-arg TagVersion={{tag}} \
+    -t auth-api:{{tag}} .
+
+# starts the DB and applies migrations
+[group('docker')]
+svc-up-db:
+    docker compose up \
+    --build -d \
+    postgres migrate
+
+# starts the api service
+[group('docker')]
+svc-up-api:
+    TAG_VERSION={{tag}} \
+    docker compose up -d api
 
 # stops the docker compose services
 [group('docker')]

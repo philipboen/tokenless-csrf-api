@@ -20,10 +20,10 @@ It focuses on modern browser-native CSRF defenses using request metadata, strict
    Use the included `just` target to build and start the services via Docker Compose:
 
    ```bash
-   just svc-up
+   just svc-up-db
+   just svc-build
+   just svc-up-api
    ```
-
-   _(Or run `docker compose build --build-arg TagVersion=$(git describe --tags --always)` and `docker compose up -d` manually)_
 
    If you want to run directly through `go run ./...` or use `air` in local development, you have to ensure the database is up and running, and the migrations are applied before starting the API.
 

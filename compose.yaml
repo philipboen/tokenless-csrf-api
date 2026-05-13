@@ -31,10 +31,7 @@ services:
       - up
 
   api:
-    build:
-      context: .
-      args:
-        TagVersion: ${TAG_VERSION:-dev}
+    image: auth-api:${TAG_VERSION:-dev}
     container_name: auth-api
     depends_on:
       postgres:
