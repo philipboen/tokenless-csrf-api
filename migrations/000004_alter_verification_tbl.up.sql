@@ -1,1 +1,1 @@
-CREATE INDEX IF NOT EXISTS idx_verification_user_id ON verification(user_id);
+CREATE INDEX IF NOT EXISTS idx_user_tokens_user_id ON user_tokens(user_id);

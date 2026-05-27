@@ -61,14 +61,21 @@ LIMIT 1;
 -- name: DeleteUserByID :exec
 DELETE FROM users WHERE id = $1;
 
--- name: CreateVerification :exec
-INSERT INTO verification (user_id, identifier, value, type, expires_at)
+-- name: CreateUserToken :exec
+INSERT INTO user_tokens (user_id, identifier, value, type, expires_at)
 VALUES ($1, $2, $3, $4, $5);
 
--- name: GetVerificationByIdentifier :one
+-- name: GetUserTokenByIdentifier :one
 SELECT *
-FROM verification 
+FROM user_tokens 
 WHERE identifier = $1
+LIMIT 1;
+
+-- name: GetUserTokenByUserIDAndType :one
+SELECT *
+FROM user_tokens
+WHERE user_id = $1 AND type = $2
+ORDER BY created_at DESC
 LIMIT 1;
 
 -- name: MarkUserVerified :exec
@@ -77,5 +84,11 @@ SET
     verified_at = now()
 WHERE id = $1;
 
--- name: DeleteVerificationByUserID :exec
-DELETE FROM verification WHERE user_id = $1;
+-- name: DeleteUserTokenByUserIDAndType :exec
+DELETE FROM user_tokens 
+WHERE user_id = $1 AND type = $2;
+
+-- name: CountUserTokensByUserIDAndType :one
+SELECT COUNT(*)
+FROM user_tokens
+WHERE user_id = $1 AND type = $2;

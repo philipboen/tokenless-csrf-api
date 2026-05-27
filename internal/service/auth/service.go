@@ -20,37 +20,37 @@ import (
 	"github.com/philipboen/tokenless-csrf-api/internal/utils"
 )
 
+type MailWorker interface {
+	Enqueue(job mailer.Job)
+}
+
 type Service struct {
-	store           store.DBStore
-	hasher          hasher.Client
-	mailer          mailer.Client
-	mailWorker      *mailer.Worker
-	verificationExp time.Duration
-	appName,
-	address string
+	store      store.DBStore
+	hasher     hasher.Client
+	mailer     mailer.Client
+	mailWorker MailWorker
+	cfg        Config
 }
 
 type Config struct {
-	VerificationExp time.Duration
-	AppName         string
-	Address         string
+	VerificationURL          string
+	VerificationExp          time.Duration
+	VerificationExpFormatted string
 }
 
 func NewService(
 	store store.DBStore,
 	hasher hasher.Client,
 	mailer mailer.Client,
-	mailWorker *mailer.Worker,
+	mailWorker MailWorker,
 	cfg Config,
 ) *Service {
 	return &Service{
-		store:           store,
-		hasher:          hasher,
-		mailer:          mailer,
-		mailWorker:      mailWorker,
-		verificationExp: cfg.VerificationExp,
-		appName:         cfg.AppName,
-		address:         cfg.Address,
+		store:      store,
+		hasher:     hasher,
+		mailer:     mailer,
+		mailWorker: mailWorker,
+		cfg:        cfg,
 	}
 }
 
@@ -115,23 +115,24 @@ func (s *Service) RegisterUser(ctx context.Context, payload RegisterParam) (*Reg
 			return err
 		}
 
-		return txStore.Users().CreateVerification(ctx, users.CreateVerificationParams{
+		return txStore.Users().CreateUserToken(ctx, users.CreateUserTokenParams{
 			UserID:     dbUser.ID,
 			Identifier: tokenData.Selector,
 			Value:      tokenData.VerifierHash,
 			Type:       "email_verification",
-			ExpiresAt:  time.Now().Add(s.verificationExp),
+			ExpiresAt:  time.Now().Add(s.cfg.VerificationExp),
 		})
 	}); err != nil {
 		return nil, err
 	}
 
 	// After transaction committed successfully.
-	verificationURL := fmt.Sprintf("%s/%s", s.address, tokenData.URLReadyToken)
+	verificationURL := fmt.Sprintf("%s/%s", s.cfg.VerificationURL, tokenData.URLReadyToken)
 
-	verificationData := mailer.EmailVerificationData{
-		UserName:        payload.FirstName,
-		VerificationURL: verificationURL,
+	verificationData := mailer.EmailTemplateData{
+		UserName:  payload.FirstName,
+		URL:       verificationURL,
+		ExpiresAt: s.cfg.VerificationExpFormatted,
 	}
 
 	s.mailWorker.Enqueue(mailer.Job{
@@ -161,7 +162,7 @@ func (s *Service) VerifyEmail(ctx context.Context, payload VerifyEmailParam) (*S
 		return nil, utils.ErrInvalidToken
 	}
 
-	record, err := s.store.Users().GetVerificationByIdentifier(ctx, selector)
+	record, err := s.store.Users().GetUserTokenByIdentifier(ctx, selector)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, utils.ErrInvalidToken
@@ -185,7 +186,10 @@ func (s *Service) VerifyEmail(ctx context.Context, payload VerifyEmailParam) (*S
 			return err
 		}
 
-		return txStore.Users().DeleteVerificationByUserID(ctx, record.UserID)
+		return txStore.Users().DeleteUserTokenByUserIDAndType(ctx, users.DeleteUserTokenByUserIDAndTypeParams{
+			UserID: record.UserID,
+			Type:   "email_verification",
+		})
 	}); err != nil {
 		return nil, err
 	}
@@ -287,39 +291,63 @@ func (s *Service) ResendVerification(ctx context.Context, email string) error {
 		return err
 	}
 
+	count, err := s.store.Users().CountUserTokensByUserIDAndType(ctx, users.CountUserTokensByUserIDAndTypeParams{
+		UserID: user.ID,
+		Type:   "email_verification",
+	})
+	if err != nil {
+		return err
+	}
+
+	if count >= 5 {
+		return nil
+	}
+
+	existingVerification, err := s.store.Users().GetUserTokenByUserIDAndType(ctx, users.GetUserTokenByUserIDAndTypeParams{
+		UserID: user.ID,
+		Type:   "email_verification",
+	})
+	if err == nil {
+		if time.Now().Before(existingVerification.ExpiresAt) {
+			return nil
+		}
+	} else if !errors.Is(err, pgx.ErrNoRows) {
+		return err
+	}
+
 	var tokenData *auth.Token
 
 	err = s.store.WithTx(ctx, func(txStore store.DBStore) error {
-		// clearing old tokens
-		if err := txStore.Users().DeleteVerificationByUserID(ctx, user.ID); err != nil {
-			return err
-		}
-
 		tokenData, err = auth.GenerateToken()
 		if err != nil {
 			return err
 		}
 
-		return txStore.Users().CreateVerification(ctx, users.CreateVerificationParams{
+		return txStore.Users().CreateUserToken(ctx, users.CreateUserTokenParams{
 			UserID:     user.ID,
 			Identifier: tokenData.Selector,
 			Value:      tokenData.VerifierHash,
 			Type:       "email_verification",
-			ExpiresAt:  time.Now().Add(s.verificationExp),
+			ExpiresAt:  time.Now().Add(s.cfg.VerificationExp),
 		})
 	})
 	if err != nil {
 		return err
 	}
 
+	verificationURL := fmt.Sprintf("%s/%s", s.cfg.VerificationURL, tokenData.URLReadyToken)
+
+	verificationData := mailer.EmailTemplateData{
+		UserName:  user.FirstName,
+		URL:       verificationURL,
+		ExpiresAt: s.cfg.VerificationExpFormatted,
+	}
+
 	s.mailWorker.Enqueue(mailer.Job{
 		To:    email,
 		ReqID: reqID,
 		Send: func(ctx context.Context, m mailer.Client) error {
-			return m.SendEmailVerification(ctx, email, mailer.EmailVerificationData{
-				UserName:        user.FirstName,
-				VerificationURL: fmt.Sprintf("%s/%s", s.address, tokenData.URLReadyToken),
-			})
+			return m.SendEmailVerification(ctx, email, verificationData)
 		},
 	})
 

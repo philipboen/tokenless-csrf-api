@@ -9,15 +9,17 @@ import (
 )
 
 type Querier interface {
+	CountUserTokensByUserIDAndType(ctx context.Context, arg CountUserTokensByUserIDAndTypeParams) (int64, error)
 	CreateUser(ctx context.Context, arg CreateUserParams) (CreateUserRow, error)
-	CreateVerification(ctx context.Context, arg CreateVerificationParams) error
+	CreateUserToken(ctx context.Context, arg CreateUserTokenParams) error
 	DeleteUserByID(ctx context.Context, id int64) error
-	DeleteVerificationByUserID(ctx context.Context, userID int64) error
+	DeleteUserTokenByUserIDAndType(ctx context.Context, arg DeleteUserTokenByUserIDAndTypeParams) error
 	GetUser(ctx context.Context, publicID string) (GetUserRow, error)
 	GetUserAndPasswordByEmail(ctx context.Context, email string) (User, error)
 	GetUserByEmail(ctx context.Context, email string) (GetUserByEmailRow, error)
 	GetUserByInternalID(ctx context.Context, id int64) (GetUserByInternalIDRow, error)
-	GetVerificationByIdentifier(ctx context.Context, identifier string) (Verification, error)
+	GetUserTokenByIdentifier(ctx context.Context, identifier string) (UserToken, error)
+	GetUserTokenByUserIDAndType(ctx context.Context, arg GetUserTokenByUserIDAndTypeParams) (UserToken, error)
 	MarkUserVerified(ctx context.Context, id int64) error
 }
 

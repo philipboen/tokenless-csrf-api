@@ -12,6 +12,24 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const countUserTokensByUserIDAndType = `-- name: CountUserTokensByUserIDAndType :one
+SELECT COUNT(*)
+FROM user_tokens
+WHERE user_id = $1 AND type = $2
+`
+
+type CountUserTokensByUserIDAndTypeParams struct {
+	UserID int64
+	Type   string
+}
+
+func (q *Queries) CountUserTokensByUserIDAndType(ctx context.Context, arg CountUserTokensByUserIDAndTypeParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countUserTokensByUserIDAndType, arg.UserID, arg.Type)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const createUser = `-- name: CreateUser :one
 INSERT INTO
     users (public_id, first_name, last_name, email, password)
@@ -50,12 +68,12 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (CreateU
 	return i, err
 }
 
-const createVerification = `-- name: CreateVerification :exec
-INSERT INTO verification (user_id, identifier, value, type, expires_at)
+const createUserToken = `-- name: CreateUserToken :exec
+INSERT INTO user_tokens (user_id, identifier, value, type, expires_at)
 VALUES ($1, $2, $3, $4, $5)
 `
 
-type CreateVerificationParams struct {
+type CreateUserTokenParams struct {
 	UserID     int64
 	Identifier string
 	Value      []byte
@@ -63,8 +81,8 @@ type CreateVerificationParams struct {
 	ExpiresAt  time.Time
 }
 
-func (q *Queries) CreateVerification(ctx context.Context, arg CreateVerificationParams) error {
-	_, err := q.db.Exec(ctx, createVerification,
+func (q *Queries) CreateUserToken(ctx context.Context, arg CreateUserTokenParams) error {
+	_, err := q.db.Exec(ctx, createUserToken,
 		arg.UserID,
 		arg.Identifier,
 		arg.Value,
@@ -83,12 +101,18 @@ func (q *Queries) DeleteUserByID(ctx context.Context, id int64) error {
 	return err
 }
 
-const deleteVerificationByUserID = `-- name: DeleteVerificationByUserID :exec
-DELETE FROM verification WHERE user_id = $1
+const deleteUserTokenByUserIDAndType = `-- name: DeleteUserTokenByUserIDAndType :exec
+DELETE FROM user_tokens 
+WHERE user_id = $1 AND type = $2
 `
 
-func (q *Queries) DeleteVerificationByUserID(ctx context.Context, userID int64) error {
-	_, err := q.db.Exec(ctx, deleteVerificationByUserID, userID)
+type DeleteUserTokenByUserIDAndTypeParams struct {
+	UserID int64
+	Type   string
+}
+
+func (q *Queries) DeleteUserTokenByUserIDAndType(ctx context.Context, arg DeleteUserTokenByUserIDAndTypeParams) error {
+	_, err := q.db.Exec(ctx, deleteUserTokenByUserIDAndType, arg.UserID, arg.Type)
 	return err
 }
 
@@ -242,16 +266,44 @@ func (q *Queries) GetUserByInternalID(ctx context.Context, id int64) (GetUserByI
 	return i, err
 }
 
-const getVerificationByIdentifier = `-- name: GetVerificationByIdentifier :one
+const getUserTokenByIdentifier = `-- name: GetUserTokenByIdentifier :one
 SELECT id, user_id, identifier, value, type, expires_at, created_at
-FROM verification 
+FROM user_tokens 
 WHERE identifier = $1
 LIMIT 1
 `
 
-func (q *Queries) GetVerificationByIdentifier(ctx context.Context, identifier string) (Verification, error) {
-	row := q.db.QueryRow(ctx, getVerificationByIdentifier, identifier)
-	var i Verification
+func (q *Queries) GetUserTokenByIdentifier(ctx context.Context, identifier string) (UserToken, error) {
+	row := q.db.QueryRow(ctx, getUserTokenByIdentifier, identifier)
+	var i UserToken
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.Identifier,
+		&i.Value,
+		&i.Type,
+		&i.ExpiresAt,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
+const getUserTokenByUserIDAndType = `-- name: GetUserTokenByUserIDAndType :one
+SELECT id, user_id, identifier, value, type, expires_at, created_at
+FROM user_tokens
+WHERE user_id = $1 AND type = $2
+ORDER BY created_at DESC
+LIMIT 1
+`
+
+type GetUserTokenByUserIDAndTypeParams struct {
+	UserID int64
+	Type   string
+}
+
+func (q *Queries) GetUserTokenByUserIDAndType(ctx context.Context, arg GetUserTokenByUserIDAndTypeParams) (UserToken, error) {
+	row := q.db.QueryRow(ctx, getUserTokenByUserIDAndType, arg.UserID, arg.Type)
+	var i UserToken
 	err := row.Scan(
 		&i.ID,
 		&i.UserID,

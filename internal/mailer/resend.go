@@ -12,16 +12,15 @@ import (
 )
 
 type ResendClient struct {
-	fromEmail    string
-	appName      string
-	formattedExp string
-	tmpl         *template.Template
-	client       *resend.Client
-	logger       *zap.SugaredLogger
+	fromEmail string
+	appName   string
+	tmpl      *template.Template
+	client    *resend.Client
+	logger    *zap.SugaredLogger
 }
 
 func NewResendClient(
-	fromEmail, apiKey, templateFile, appName, formattedExp string,
+	fromEmail, apiKey, templateFile, appName string,
 	logger *zap.SugaredLogger,
 ) (*ResendClient, error) {
 	if apiKey == "" {
@@ -37,18 +36,16 @@ func NewResendClient(
 	}
 
 	return &ResendClient{
-		fromEmail:    fromEmail,
-		appName:      appName,
-		formattedExp: formattedExp,
-		tmpl:         tmpl,
-		client:       resend.NewClient(apiKey),
-		logger:       logger,
+		fromEmail: fromEmail,
+		appName:   appName,
+		tmpl:      tmpl,
+		client:    resend.NewClient(apiKey),
+		logger:    logger,
 	}, nil
 }
 
-func (m *ResendClient) SendEmailVerification(ctx context.Context, email string, data EmailVerificationData) error {
+func (m *ResendClient) SendEmailVerification(ctx context.Context, email string, data EmailTemplateData) error {
 	data.AppName = m.appName
-	data.ExpiresAt = m.formattedExp
 
 	subject := new(bytes.Buffer)
 	if err := m.tmpl.ExecuteTemplate(subject, "subject", data); err != nil {

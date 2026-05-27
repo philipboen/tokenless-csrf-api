@@ -33,7 +33,7 @@ type User struct {
 	UpdatedAt  time.Time
 }
 
-type Verification struct {
+type UserToken struct {
 	ID         int64
 	UserID     int64
 	Identifier string

@@ -8,15 +8,15 @@ import (
 //go:embed "templates/*.html"
 var FS embed.FS
 
-type EmailVerificationData struct {
-	UserName        string
-	VerificationURL string
-	AppName         string
-	ExpiresAt       string
+type EmailTemplateData struct {
+	UserName  string
+	URL       string
+	AppName   string
+	ExpiresAt string
 }
 
 type Client interface {
-	SendEmailVerification(ctx context.Context, email string, data EmailVerificationData) error
+	SendEmailVerification(ctx context.Context, email string, data EmailTemplateData) error
 }
 
 // Job is a unit of async mail work.

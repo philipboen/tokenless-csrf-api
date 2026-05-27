@@ -14,9 +14,9 @@ func RegisterAuthRoutes(r chi.Router, deps *shared.Dependencies, cfg *vars.Confi
 	authsvc := serviceAuth.NewService(
 		deps.Store, deps.Hasher, deps.Mailer,
 		deps.MailerWorker, serviceAuth.Config{
-			VerificationExp: cfg.MailCfg.VerificationExp,
-			AppName:         cfg.AppName,
-			Address:         cfg.Mail_Verification_URL,
+			VerificationURL:          cfg.Mail_Verification_URL,
+			VerificationExp:          cfg.MailCfg.VerificationExp,
+			VerificationExpFormatted: cfg.MailCfg.VerificationExpFormatted,
 		})
 
 	sessionSvc := serviceSession.NewService(deps.Store)
