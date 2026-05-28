@@ -17,6 +17,7 @@ var (
 	ErrSessionInvalid     = errors.New("session invalid")
 	ErrSessionExpired     = errors.New("session expired")
 	ErrTooManyRequests    = errors.New("too many requests")
+	ErrDBNotReady         = errors.New("database not ready")
 )
 
 const (
@@ -32,4 +33,5 @@ const (
 	ErrCodeSessionExpired      = "SESSION_EXPIRED"
 	ErrCodeSessionInvalid      = "SESSION_INVALID"
 	ErrCodeTooManyRequests     = "TOO_MANY_REQUESTS"
+	ErrCodeServiceUnavailable  = "SERVICE_UNAVAILABLE"
 )

@@ -8,9 +8,11 @@ import (
 )
 
 func RegisterHealthRoutes(r chi.Router, deps *shared.Dependencies, cfg *vars.Config, tagVersion string) {
-	handler := health.NewHandler(deps.Logger, cfg.ApiVersion, cfg.AppEnv, tagVersion)
+	handler := health.NewHandler(deps.Logger, cfg.ApiVersion, cfg.AppEnv, tagVersion, deps.DB)
 
 	r.Route("/health", func(r chi.Router) {
 		r.Get("/", handler.Get())
+		r.Get("/live", handler.Live())
+		r.Get("/ready", handler.Ready())
 	})
 }

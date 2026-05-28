@@ -129,3 +129,26 @@ func TooManyRequestsResponse(w http.ResponseWriter, r *http.Request, apiErr APIE
 	w.Header().Set("Retry-After", fmt.Sprintf("%d", retryAfter))
 	writeJSONError(w, http.StatusTooManyRequests, code, message)
 }
+
+func ServiceUnavailableResponse(w http.ResponseWriter, r *http.Request, apiErr APIError, logger *zap.SugaredLogger) {
+	reqID := middleware.GetReqID(r.Context())
+	logger.Errorw(
+		"service unavailable error",
+		"method", r.Method,
+		"path", r.URL.Path,
+		"request_id", reqID,
+		"error", apiErr.Err.Error(),
+	)
+
+	message := apiErr.Err.Error()
+	if apiErr.Message != "" {
+		message = apiErr.Message
+	}
+
+	code := ErrCodeServiceUnavailable
+	if apiErr.Code != "" {
+		code = apiErr.Code
+	}
+
+	writeJSONError(w, http.StatusServiceUnavailable, code, message)
+}

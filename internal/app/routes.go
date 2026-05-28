@@ -18,29 +18,30 @@ func (a *App) registerRoutes() {
 	a.Router.Use(middleware.ZapLogger(a.Deps.Logger))
 	a.Router.Use(middleware.ZapRecoverer(a.Deps.Logger))
 
-	a.Router.Use(middleware.AppRateLimiter(
-		a.Config.AppRateLimiterCfg.Average,
-		a.Config.AppRateLimiterCfg.Burst,
-		a.Deps.Logger,
-	))
-
-	a.Router.Use(
-		middleware.FetchMetadataPolicy(a.Deps.Logger),
-		middleware.OriginRefererPolicy(a.Config.WEB_URL, a.Deps.Logger),
-	)
-	a.Router.Use(cors.Handler(cors.Options{
-		AllowedOrigins:   []string{a.Config.WEB_URL},
-		AllowedMethods:   []string{"GET", "POST", "PUT", "DELETE", "OPTIONS"},
-		AllowedHeaders:   []string{"Accept", "Authorization", "Content-Type", "X-CSRF-Token"},
-		AllowCredentials: true,
-		MaxAge:           300,
-	}))
-	a.Router.Use(middleware.ForcePreflight(a.Deps.Logger))
+	routes.RegisterHealthRoutes(a.Router, a.Deps, a.Config, a.TagVersion)
 
 	basePath := fmt.Sprintf("/api/%s", a.Config.ApiVersion)
 
 	a.Router.Route(basePath, func(r chi.Router) {
-		routes.RegisterHealthRoutes(r, a.Deps, a.Config, a.TagVersion)
+		r.Use(middleware.AppRateLimiter(
+			a.Config.AppRateLimiterCfg.Average,
+			a.Config.AppRateLimiterCfg.Burst,
+			a.Deps.Logger,
+		))
+
+		r.Use(
+			middleware.FetchMetadataPolicy(a.Deps.Logger),
+			middleware.OriginRefererPolicy(a.Config.WEB_URL, a.Deps.Logger),
+		)
+		r.Use(cors.Handler(cors.Options{
+			AllowedOrigins:   []string{a.Config.WEB_URL},
+			AllowedMethods:   []string{"GET", "POST", "PUT", "DELETE", "OPTIONS"},
+			AllowedHeaders:   []string{"Accept", "Authorization", "Content-Type", "X-CSRF-Token"},
+			AllowCredentials: true,
+			MaxAge:           300,
+		}))
+		r.Use(middleware.ForcePreflight(a.Deps.Logger))
+
 		routes.RegisterAuthRoutes(r, a.Deps, a.Config)
 	})
 }
