@@ -36,7 +36,12 @@ func New(tagVersion string) *App {
 
 	validate := validator.New(validator.WithRequiredStructEnabled())
 
-	resendClient, err := mailer.NewResendClient(cfg.MailCfg.FromEmail, cfg.MailCfg.ApiKey, cfg.MailCfg.TemplateFile, cfg.AppName, logger)
+	resendClient, err := mailer.NewResendClient(
+		cfg.MailCfg.FromEmail, cfg.MailCfg.ApiKey,
+		cfg.MailCfg.VerificationTemplateFile,
+		cfg.MailCfg.ResetPasswordTemplateFile,
+		cfg.AppName, logger,
+	)
 	if err != nil {
 		logger.Fatalf("invalid resend client config: %v", err)
 	}

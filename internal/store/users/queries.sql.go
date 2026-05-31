@@ -327,3 +327,21 @@ func (q *Queries) MarkUserVerified(ctx context.Context, id int64) error {
 	_, err := q.db.Exec(ctx, markUserVerified, id)
 	return err
 }
+
+const updateUserPassword = `-- name: UpdateUserPassword :exec
+UPDATE users
+SET 
+    password = $1, 
+    updated_at = now()
+WHERE id = $2
+`
+
+type UpdateUserPasswordParams struct {
+	Password []byte
+	ID       int64
+}
+
+func (q *Queries) UpdateUserPassword(ctx context.Context, arg UpdateUserPasswordParams) error {
+	_, err := q.db.Exec(ctx, updateUserPassword, arg.Password, arg.ID)
+	return err
+}

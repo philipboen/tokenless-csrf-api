@@ -92,3 +92,10 @@ WHERE user_id = $1 AND type = $2;
 SELECT COUNT(*)
 FROM user_tokens
 WHERE user_id = $1 AND type = $2;
+
+-- name: UpdateUserPassword :exec
+UPDATE users
+SET 
+    password = $1, 
+    updated_at = now()
+WHERE id = $2;

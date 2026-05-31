@@ -26,7 +26,6 @@ const (
 	ErrCodeUnauthorized        = "UNAUTHORIZED"
 	ErrCodeDuplicateEmail      = "DUPLICATE_EMAIL"
 	ErrCodeInvalidCredentials  = "INVALID_CREDENTIALS"
-	ErrCodeMissingToken        = "MISSING_TOKEN"
 	ErrCodeInvalidToken        = "INVALID_TOKEN"
 	ErrCodeEmailNotVerified    = "EMAIL_NOT_VERIFIED"
 	ErrCodeForbidden           = "FORBIDDEN"

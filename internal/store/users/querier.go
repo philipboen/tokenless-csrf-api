@@ -21,6 +21,7 @@ type Querier interface {
 	GetUserTokenByIdentifier(ctx context.Context, identifier string) (UserToken, error)
 	GetUserTokenByUserIDAndType(ctx context.Context, arg GetUserTokenByUserIDAndTypeParams) (UserToken, error)
 	MarkUserVerified(ctx context.Context, id int64) error
+	UpdateUserPassword(ctx context.Context, arg UpdateUserPasswordParams) error
 }
 
 var _ Querier = (*Queries)(nil)

@@ -17,6 +17,7 @@ type EmailTemplateData struct {
 
 type Client interface {
 	SendEmailVerification(ctx context.Context, email string, data EmailTemplateData) error
+	SendResetPassword(ctx context.Context, email string, data EmailTemplateData) error
 }
 
 // Job is a unit of async mail work.

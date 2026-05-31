@@ -33,9 +33,12 @@ type Service struct {
 }
 
 type Config struct {
-	VerificationURL          string
-	VerificationExp          time.Duration
-	VerificationExpFormatted string
+	VerificationURL,
+	VerificationExpFormatted,
+	ResetPasswordURL,
+	ResetPasswordExpFormatted string
+	VerificationExp,
+	ResetPasswordExp time.Duration
 }
 
 func NewService(
@@ -379,4 +382,150 @@ func (s *Service) GetCurrentUser(ctx context.Context, userId int64) (*GetCurrent
 		CreatedAt:  user.CreatedAt,
 		UpdatedAt:  user.UpdatedAt,
 	}, nil
+}
+
+func (s *Service) ForgotPassword(ctx context.Context, email string) error {
+	reqID := middleware.GetReqID(ctx)
+	user, err := s.store.Users().GetUserByEmail(ctx, email)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil
+		}
+		return err
+	}
+
+	var tokenData *auth.Token
+
+	err = s.store.WithTx(ctx, func(txStore store.DBStore) error {
+		if err := txStore.Users().DeleteUserTokenByUserIDAndType(ctx, users.DeleteUserTokenByUserIDAndTypeParams{
+			UserID: user.ID,
+			Type:   "password_reset",
+		}); err != nil {
+			return err
+		}
+
+		tokenData, err = auth.GenerateToken()
+		if err != nil {
+			return err
+		}
+
+		return txStore.Users().CreateUserToken(ctx, users.CreateUserTokenParams{
+			UserID:     user.ID,
+			Identifier: tokenData.Selector,
+			Value:      tokenData.VerifierHash,
+			Type:       "password_reset",
+			ExpiresAt:  time.Now().Add(s.cfg.ResetPasswordExp),
+		})
+	})
+	if err != nil {
+		return err
+	}
+
+	resetPasswordURL := fmt.Sprintf("%s/%s", s.cfg.ResetPasswordURL, tokenData.URLReadyToken)
+
+	resetPasswordData := mailer.EmailTemplateData{
+		UserName:  user.FirstName,
+		URL:       resetPasswordURL,
+		ExpiresAt: s.cfg.ResetPasswordExpFormatted,
+	}
+
+	s.mailWorker.Enqueue(mailer.Job{
+		To:    email,
+		ReqID: reqID,
+		Send: func(ctx context.Context, m mailer.Client) error {
+			return m.SendResetPassword(ctx, email, resetPasswordData)
+		},
+	})
+
+	return nil
+}
+
+func (s *Service) VerifyResetPasswordToken(ctx context.Context, token string) error {
+	selector, verifierHash, err := auth.DecodeToken(token)
+	if err != nil {
+		return utils.ErrInvalidToken
+	}
+
+	record, err := s.store.Users().GetUserTokenByIdentifier(ctx, selector)
+	if err != nil {
+		switch {
+		case errors.Is(err, pgx.ErrNoRows):
+			return utils.ErrInvalidToken
+		case record.Type != "password_reset":
+			return utils.ErrInvalidToken
+		}
+
+		return err
+	}
+
+	if time.Now().After(record.ExpiresAt) {
+		return utils.ErrTokenExpired
+	}
+
+	if subtle.ConstantTimeCompare(verifierHash, record.Value) != 1 {
+		return utils.ErrInvalidToken
+	}
+
+	return nil
+}
+
+func (s *Service) ResetPassword(ctx context.Context, token, newPassword string) error {
+	selector, verifierHash, err := auth.DecodeToken(token)
+	if err != nil {
+		return utils.ErrInvalidToken
+	}
+
+	record, err := s.store.Users().GetUserTokenByIdentifier(ctx, selector)
+	if err != nil || record.Type != "password_reset" {
+		return utils.ErrInvalidToken
+	}
+
+	if time.Now().After(record.ExpiresAt) {
+		return utils.ErrTokenExpired
+	}
+
+	if subtle.ConstantTimeCompare(verifierHash, record.Value) != 1 {
+		return utils.ErrInvalidToken
+	}
+
+	passwordHash, err := s.hasher.Hash(newPassword)
+	if err != nil {
+		return err
+	}
+
+	user, err := s.store.Users().GetUserByInternalID(ctx, record.UserID)
+	if err != nil {
+		return err
+	}
+
+	return s.store.WithTx(ctx, func(txStore store.DBStore) error {
+		if err := txStore.Users().UpdateUserPassword(ctx, users.UpdateUserPasswordParams{
+			Password: passwordHash,
+			ID:       record.UserID,
+		}); err != nil {
+			return err
+		}
+
+		if err := txStore.Users().DeleteUserTokenByUserIDAndType(ctx, users.DeleteUserTokenByUserIDAndTypeParams{
+			UserID: record.UserID,
+			Type:   "password_reset",
+		}); err != nil {
+			return err
+		}
+
+		if !user.VerifiedAt.Valid {
+			if err := txStore.Users().MarkUserVerified(ctx, record.UserID); err != nil {
+				return err
+			}
+
+			if err := txStore.Users().DeleteUserTokenByUserIDAndType(ctx, users.DeleteUserTokenByUserIDAndTypeParams{
+				UserID: record.UserID,
+				Type:   "email_verification",
+			}); err != nil {
+				return err
+			}
+		}
+
+		return nil
+	})
 }

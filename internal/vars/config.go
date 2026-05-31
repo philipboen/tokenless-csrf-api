@@ -14,7 +14,6 @@ type Config struct {
 	DB_URL,
 	ApiVersion,
 	WEB_URL,
-	Mail_Verification_URL,
 	AppName string
 	PoolCfg            PoolCfg
 	MailCfg            ResendMailCfg
@@ -32,11 +31,16 @@ type PoolCfg struct {
 }
 
 type ResendMailCfg struct {
-	VerificationExp time.Duration
-	VerificationExpFormatted,
-	FromEmail,
 	ApiKey,
-	TemplateFile string
+	FromEmail,
+	VerificationTemplateFile,
+	Verification_URL,
+	VerificationExpFormatted,
+	ResetPasswordTemplateFile,
+	ResetPasswordURL,
+	ResetPasswordExpFormatted string
+	VerificationExp,
+	ResetPasswordExp time.Duration
 }
 
 type MailWorkerCfg struct {
@@ -121,6 +125,9 @@ func Load() (*Config, error) {
 	Mail_Verification_Path := env.GetString("MAIL_VERIFICATION_PATH", "")
 	Mail_Verification_URL := WEB_URL + Mail_Verification_Path
 
+	Mail_Reset_Password_Path := env.GetString("MAIL_RESET_PASSWORD_PATH", "")
+	Mail_Reset_Password_URL := WEB_URL + Mail_Reset_Password_Path
+
 	MaxConns, err := env.GetInt("PoolCfg_MaxConns", 25)
 	if err != nil {
 		return &Config{}, err
@@ -144,16 +151,16 @@ func Load() (*Config, error) {
 
 	MailCfg_FromEmail := env.GetString("FROM_EMAIL", "Acme <onboarding@resend.dev>")
 	MailCfg_ApiKey := env.GetString("RESEND_API_KEY", "")
-	MailCfg_TemplateFile := env.GetString("TEMPLATE_FILE", "email_verification.html")
+	MailCfg_VerificationTemplateFile := env.GetString("VERIFICATION_TEMPLATE_FILE", "email_verification.html")
+	MailCfg_ResetPasswordTemplateFile := env.GetString("RESET_PASSWORD_TEMPLATE_FILE", "email_reset_password.html")
 
 	cfg := &Config{
-		AppEnv:                AppEnv,
-		LISTEN_ADDR:           LISTEN_ADDR,
-		WEB_URL:               WEB_URL,
-		DB_URL:                DB_URL,
-		ApiVersion:            ApiVersion,
-		AppName:               AppName,
-		Mail_Verification_URL: Mail_Verification_URL,
+		AppEnv:      AppEnv,
+		LISTEN_ADDR: LISTEN_ADDR,
+		WEB_URL:     WEB_URL,
+		DB_URL:      DB_URL,
+		ApiVersion:  ApiVersion,
+		AppName:     AppName,
 		PoolCfg: PoolCfg{
 			MaxConns:        int32(MaxConns),
 			MinConns:        int32(MinConns),
@@ -161,11 +168,16 @@ func Load() (*Config, error) {
 			MaxConnLifetime: MaxConnLifetime,
 		},
 		MailCfg: ResendMailCfg{
-			FromEmail:                MailCfg_FromEmail,
-			ApiKey:                   MailCfg_ApiKey,
-			TemplateFile:             MailCfg_TemplateFile,
-			VerificationExp:          time.Minute * 15,
-			VerificationExpFormatted: "15 minutes",
+			ApiKey:                    MailCfg_ApiKey,
+			FromEmail:                 MailCfg_FromEmail,
+			VerificationTemplateFile:  MailCfg_VerificationTemplateFile,
+			ResetPasswordTemplateFile: MailCfg_ResetPasswordTemplateFile,
+			Verification_URL:          Mail_Verification_URL,
+			VerificationExp:           time.Minute * 15,
+			VerificationExpFormatted:  "15 minutes",
+			ResetPasswordURL:          Mail_Reset_Password_URL,
+			ResetPasswordExp:          time.Minute * 5,
+			ResetPasswordExpFormatted: "5 minutes",
 		},
 		MailWorkerCfg: MailWorkerCfg{
 			MaxRetries:        MailWorker_MaxRetries,
