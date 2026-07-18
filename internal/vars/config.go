@@ -1,6 +1,7 @@
 package vars
 
 import (
+	"strings"
 	"time"
 
 	"github.com/joho/godotenv"
@@ -15,6 +16,7 @@ type Config struct {
 	ApiVersion,
 	WEB_URL,
 	AppName string
+	AllowedEmails      []string
 	PoolCfg            PoolCfg
 	MailCfg            ResendMailCfg
 	MailWorkerCfg      MailWorkerCfg
@@ -120,6 +122,7 @@ func Load() (*Config, error) {
 	DB_URL := env.GetString("DB_URL", "postgres://admin:adm1npass@localhost/auth?sslmode=disable")
 	ApiVersion := env.GetString("API_VERSION", "v1")
 	AppName := env.GetString("APP_NAME", "MyApp")
+	AllowedEmails := strings.Split(env.GetString("ALLOWED_EMAILS", ""), ",")
 
 	WEB_URL := env.GetString("WEB_URL", "")
 	Mail_Verification_Path := env.GetString("MAIL_VERIFICATION_PATH", "")
@@ -155,12 +158,13 @@ func Load() (*Config, error) {
 	MailCfg_ResetPasswordTemplateFile := env.GetString("RESET_PASSWORD_TEMPLATE_FILE", "email_reset_password.html")
 
 	cfg := &Config{
-		AppEnv:      AppEnv,
-		LISTEN_ADDR: LISTEN_ADDR,
-		WEB_URL:     WEB_URL,
-		DB_URL:      DB_URL,
-		ApiVersion:  ApiVersion,
-		AppName:     AppName,
+		AppEnv:        AppEnv,
+		LISTEN_ADDR:   LISTEN_ADDR,
+		WEB_URL:       WEB_URL,
+		DB_URL:        DB_URL,
+		ApiVersion:    ApiVersion,
+		AppName:       AppName,
+		AllowedEmails: AllowedEmails,
 		PoolCfg: PoolCfg{
 			MaxConns:        int32(MaxConns),
 			MinConns:        int32(MinConns),

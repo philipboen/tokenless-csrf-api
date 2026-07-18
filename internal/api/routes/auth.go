@@ -25,7 +25,7 @@ func RegisterAuthRoutes(r chi.Router, deps *shared.Dependencies, cfg *vars.Confi
 
 	sessionSvc := serviceSession.NewService(deps.Store)
 	sessionAuth := middleware.NewSessionAuth(sessionSvc, deps.Logger)
-	handler := auth.NewHandler(deps.Logger, deps.Validate, authsvc, sessionSvc)
+	handler := auth.NewHandler(deps.Logger, deps.Validate, authsvc, sessionSvc, cfg.AllowedEmails)
 
 	r.Route("/auth", func(r chi.Router) {
 		r.Use(middleware.AuthRateLimiter(deps.RateLimiter, deps.Logger))

@@ -14,6 +14,7 @@ type Handler struct {
 	validate       *validator.Validate
 	authService    AuthService
 	sessionService SessionService
+	allowedEmails  []string
 }
 
 func NewHandler(
@@ -21,12 +22,14 @@ func NewHandler(
 	validate *validator.Validate,
 	authService AuthService,
 	sessionService SessionService,
+	allowedEmails []string,
 ) *Handler {
 	return &Handler{
 		logger:         logger,
 		validate:       validate,
 		authService:    authService,
 		sessionService: sessionService,
+		allowedEmails:  allowedEmails,
 	}
 }
 

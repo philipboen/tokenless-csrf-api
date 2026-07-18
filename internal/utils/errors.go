@@ -152,3 +152,26 @@ func ServiceUnavailableResponse(w http.ResponseWriter, r *http.Request, apiErr A
 
 	writeJSONError(w, http.StatusServiceUnavailable, code, message)
 }
+
+func UnprocessableEntityResponse(w http.ResponseWriter, r *http.Request, apiErr APIError, logger *zap.SugaredLogger) {
+	reqID := middleware.GetReqID(r.Context())
+	logger.Warnw(
+		"unprocessable entity error",
+		"method", r.Method,
+		"path", r.URL.Path,
+		"request_id", reqID,
+		"error", apiErr.Err.Error(),
+	)
+
+	message := apiErr.Err.Error()
+	if apiErr.Message != "" {
+		message = apiErr.Message
+	}
+
+	code := ErrCodeUnprocessableEntity
+	if apiErr.Code != "" {
+		code = apiErr.Code
+	}
+
+	writeJSONError(w, http.StatusUnprocessableEntity, code, message)
+}

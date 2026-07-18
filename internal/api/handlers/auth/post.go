@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"slices"
 
 	"github.com/philipboen/tokenless-csrf-api/internal/middleware"
 	serviceauth "github.com/philipboen/tokenless-csrf-api/internal/service/auth"
@@ -44,6 +45,17 @@ func (h *Handler) RegisterUser() http.HandlerFunc {
 			utils.BadRequestResponse(w, r, utils.APIError{
 				Err:     errors.New("weak password"),
 				Message: "Password must contain a lowercase letter, an uppercase letter, a number and a special character",
+			}, h.logger)
+			return
+		}
+
+		// Temporary email guard to restrict registration only to specific emails
+		// to prevent abuse and protect domain reputation.
+		if !slices.Contains(h.allowedEmails, payload.Email) {
+			utils.UnprocessableEntityResponse(w, r, utils.APIError{
+				Err:     errors.New("email not allowed"),
+				Message: "This email is not permitted for registration",
+				Code:    utils.ErrCodeMailGuard,
 			}, h.logger)
 			return
 		}
