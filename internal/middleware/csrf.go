@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
-	"strings"
 
 	"github.com/philipboen/tokenless-csrf-api/internal/utils"
 	"go.uber.org/zap"
@@ -13,56 +12,46 @@ import (
 func FetchMetadataPolicy(logger *zap.SugaredLogger) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.Method == http.MethodOptions {
+				next.ServeHTTP(w, r)
+				return
+			}
+
 			site := r.Header.Get("Sec-Fetch-Site")
-			mode := r.Header.Get("Sec-Fetch-Mode")
-			dest := r.Header.Get("Sec-Fetch-Dest")
 
-			if site == "" {
-				if strings.HasPrefix(r.URL.Path, "/api/") {
-					utils.ForbiddenErrorResponse(w, r, utils.APIError{
-						Err:     fmt.Errorf("missing Sec-Fetch-Site header"),
-						Message: utils.ErrForbidden.Error(),
-					}, logger)
-					return
-				}
+			switch site {
+			case "same-origin", "same-site":
 				next.ServeHTTP(w, r)
 				return
-			}
-
-			if site == "same-origin" || site == "same-site" {
-				next.ServeHTTP(w, r)
-				return
-			}
-
-			if site == "cross-site" {
-				if strings.HasPrefix(r.URL.Path, "/api/") {
-					utils.ForbiddenErrorResponse(w, r, utils.APIError{
-						Err:     fmt.Errorf("cross-site requests not allowed"),
-						Message: utils.ErrForbidden.Error(),
-					}, logger)
-					return
-				}
-
-				if mode == "navigate" && dest == "document" && r.Method == http.MethodGet {
-					next.ServeHTTP(w, r)
-					return
-				}
-
+			case "cross-site":
 				utils.ForbiddenErrorResponse(w, r, utils.APIError{
 					Err:     fmt.Errorf("cross-site requests not allowed"),
 					Message: utils.ErrForbidden.Error(),
 				}, logger)
 				return
-			}
 
-			next.ServeHTTP(w, r)
+			default:
+				utils.ForbiddenErrorResponse(w, r, utils.APIError{
+					Err:     fmt.Errorf("missing or invalid Sec-Fetch-Site header"),
+					Message: utils.ErrForbidden.Error(),
+				}, logger)
+				return
+			}
 		})
 	}
 }
 
-func OriginRefererPolicy(allowedOrigin string, logger *zap.SugaredLogger) func(http.Handler) http.Handler {
+func OriginRefererPolicy(
+	allowedOrigin string,
+	logger *zap.SugaredLogger,
+) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.Method == http.MethodOptions {
+				next.ServeHTTP(w, r)
+				return
+			}
+
 			origin := r.Header.Get("Origin")
 			referer := r.Header.Get("Referer")
 
@@ -76,30 +65,27 @@ func OriginRefererPolicy(allowedOrigin string, logger *zap.SugaredLogger) func(h
 				}
 			} else if referer != "" {
 				parsed, err := url.Parse(referer)
-				if err != nil {
+				if err != nil || parsed.Host == "" {
 					utils.ForbiddenErrorResponse(w, r, utils.APIError{
 						Err:     fmt.Errorf("invalid referer"),
 						Message: utils.ErrForbidden.Error(),
 					}, logger)
 					return
 				}
-				base := parsed.Scheme + "://" + parsed.Host
-				if base != allowedOrigin {
+				refererOrigin := parsed.Scheme + "://" + parsed.Host
+				if refererOrigin != allowedOrigin {
 					utils.ForbiddenErrorResponse(w, r, utils.APIError{
-						Err:     fmt.Errorf("referer %s not allowed", referer),
+						Err:     fmt.Errorf("referer origin %s not allowed", refererOrigin),
 						Message: utils.ErrForbidden.Error(),
 					}, logger)
 					return
 				}
-			}
-			if origin == "" && referer == "" {
-				if strings.HasPrefix(r.URL.Path, "/api/") {
-					utils.ForbiddenErrorResponse(w, r, utils.APIError{
-						Err:     fmt.Errorf("missing origin or referer"),
-						Message: utils.ErrForbidden.Error(),
-					}, logger)
-					return
-				}
+			} else {
+				utils.ForbiddenErrorResponse(w, r, utils.APIError{
+					Err:     fmt.Errorf("missing origin and referer headers"),
+					Message: utils.ErrForbidden.Error(),
+				}, logger)
+				return
 			}
 
 			next.ServeHTTP(w, r)
@@ -107,21 +93,24 @@ func OriginRefererPolicy(allowedOrigin string, logger *zap.SugaredLogger) func(h
 	}
 }
 
-func ForcePreflight(logger *zap.SugaredLogger) func(http.Handler) http.Handler {
+func RequireCSRFHeader(logger *zap.SugaredLogger) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			if r.Method == http.MethodPost ||
-				r.Method == http.MethodPut ||
-				r.Method == http.MethodDelete {
-				ct := r.Header.Get("Content-Type")
-				if !strings.HasPrefix(ct, "application/json") {
-					utils.ForbiddenErrorResponse(w, r, utils.APIError{
-						Err:     fmt.Errorf("unsupported media type"),
-						Message: utils.ErrForbidden.Error(),
-					}, logger)
-					return
-				}
+			if r.Method == http.MethodOptions {
+				next.ServeHTTP(w, r)
+				return
 			}
+
+			csrfHeader := r.Header.Get("X-CSRF-Protection")
+
+			if csrfHeader != "1" {
+				utils.ForbiddenErrorResponse(w, r, utils.APIError{
+					Err:     fmt.Errorf("missing or invalid X-CSRF-Protection header"),
+					Message: utils.ErrForbidden.Error(),
+				}, logger)
+				return
+			}
+
 			next.ServeHTTP(w, r)
 		})
 	}
