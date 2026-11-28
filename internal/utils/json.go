@@ -36,8 +36,7 @@ func ValidateJSONReq(w http.ResponseWriter, r *http.Request, data any) error {
 	decoder.DisallowUnknownFields()
 
 	if err := decoder.Decode(data); err != nil {
-		var syntaxErr *json.SyntaxError
-		if errors.As(err, &syntaxErr) {
+		if _, ok := errors.AsType[*json.SyntaxError](err); ok {
 			return errors.New("invalid JSON syntax")
 		}
 		if errors.Is(err, io.EOF) {

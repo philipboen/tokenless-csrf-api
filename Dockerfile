@@ -1,4 +1,4 @@
-FROM dhi.io/golang:1.25.12-alpine3.24@sha256:36ee59ff35c73990722828b411c54dce6b6791e098f7aa1d8ded2387d3e7bcb5 AS builder
+FROM dhi.io/golang:1.27.4-alpine3.24@sha256:924f4689d70be1c12194a17194575396852d965e20aa06b379f4dd5ac0b572a4 AS builder
 
 ARG TagVersion=dev
 
