@@ -71,15 +71,13 @@ migrate-drop:
 
 client-url := "http://localhost:4173"
 benchmark-url := "http://localhost:4000/api/v1"
-session-token := "5PO_5STB0snQWa1vA9TejLngKBBT7oeDkzPt35-alfU"
-sec-fetch-site := "same-site"
+session-token := "JQTt2T-Q2_npj9YnMwUdnUkedJk9kQUPIq9tdVtJwGk"
+
 # /health endpoint benchmark
 [group('autocannon')]
 benchmark1:
     autocannon \
         -m GET \
-        -H "Sec-Fetch-Site: {{sec-fetch-site}}" \
-        -H "Origin: {{client-url}}" \
         -M 3 \
         -d 10 \
         -c 4 \
@@ -91,8 +89,6 @@ benchmark1:
 benchmark2:
     autocannon \
         -m GET \
-        -H "Sec-Fetch-Site: {{sec-fetch-site}}" \
-        -H "Origin: {{client-url}}" \
         -H "Cookie: session={{session-token}}" \
         -H "X-CSRF-Protection: 1" \
         -M 6 \
