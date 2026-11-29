@@ -2,6 +2,7 @@ package app
 
 import (
 	"fmt"
+	"net/http"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/cors"
@@ -18,6 +19,12 @@ func (a *App) registerRoutes() {
 	a.Router.Use(middleware.ZapRecoverer(a.Deps.Logger))
 
 	basePath := fmt.Sprintf("/api/%s", a.Config.ApiVersion)
+
+	cop := http.NewCrossOriginProtection()
+
+	if err := cop.AddTrustedOrigin(a.Config.WEB_URL); err != nil {
+		a.Deps.Logger.Fatalf("failed to add trusted origin: %v", err)
+	}
 
 	a.Router.Route(basePath, func(r chi.Router) {
 		routes.RegisterHealthRoutes(
@@ -47,8 +54,7 @@ func (a *App) registerRoutes() {
 			}))
 
 			r.Use(
-				middleware.FetchMetadataPolicy(a.Deps.Logger),
-				middleware.OriginRefererPolicy(a.Config.WEB_URL, a.Deps.Logger),
+				cop.Handler,
 				middleware.RequireCSRFHeader(a.Deps.Logger),
 			)
 
