@@ -1,12 +1,12 @@
-## Tokenless CSRF API
+## Browser-Native, Tokenless CSRF API
 
-The purpose of this project is to demonstrate a secure, modern approach to building session-based authentication systems that is resilient against Cross-Site Request Forgery (CSRF) attacks without relying on traditional CSRF tokens.
+The purpose of this project is to showcase a secure, modern approach to building session-based authentication systems that is resilient against Cross-Site Request Forgery (CSRF) attacks without relying on traditional CSRF tokens.
 
-It focuses on modern browser-native CSRF defenses using request metadata, strict origin validation, and forced preflight checks. The project is structured to be scalable, maintainable and testable with observability in mind, following clean architecture principles.
+It focuses on modern, browser-native CSRF defenses, leveraging `http.CrossOriginProtection` from Go 1.25+ to inspect request metadata and checking for a specific custom header that triggers CORS preflight requests, ensuring that only trusted origins can make cross-origin requests. The project is designed to be scalable, maintainable, and testable, with observability in mind, and follows clean architecture principles.
 
 ### Prerequisites
 
-- [Go 1.25+](https://go.dev/)
+- [Go 1.27+](https://go.dev/)
 - [Docker](https://www.docker.com/) (for running PostgreSQL and applying migrations)
 - [Just](https://github.com/casey/just) (command runner, optional but recommended)
 - A [Resend](https://resend.com/) API key for email delivery
