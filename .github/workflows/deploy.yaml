@@ -116,7 +116,7 @@ jobs:
             --image "$MIGRATE_IMAGE" \
             --command "" \
             --args "" \
-            --env-vars "DB_URL_DIRECT=secretref:db-url-direct" \
+            --set-env-vars "DB_URL_DIRECT=secretref:db-url-direct" \
             --only-show-errors
 
           echo "Starting migration Job..."
@@ -158,7 +158,7 @@ jobs:
           echo "Migration Job timed out."
           exit 1
           SCRIPT
-          
+
       - name: Deploy new API Container App revision
         env:
           DOPPLER_TOKEN: ${{ secrets.DOPPLER_TOKEN }}
