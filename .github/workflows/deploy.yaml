@@ -114,8 +114,6 @@ jobs:
             --resource-group "$AZURE_RG" \
             --name "$MIGRATE_JOB_NAME" \
             --image "$MIGRATE_IMAGE" \
-            --command "" \
-            --args "" \
             --set-env-vars "DB_URL_DIRECT=secretref:db-url-direct" \
             --only-show-errors
 
