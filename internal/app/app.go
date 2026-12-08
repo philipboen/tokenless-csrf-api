@@ -77,7 +77,7 @@ func New(tagVersion string) *App {
 }
 
 func (a *App) Start(ctx context.Context) error {
-	pool, err := db.DBConnect(ctx, a.Config.DB_URL, a.Config.PoolCfg, a.Config.AppEnv, a.Deps.Logger)
+	pool, err := db.DBConnect(ctx, a.Config.DB_URL, a.Config.PoolCfg, a.Deps.Logger)
 	if err != nil {
 		a.Deps.Logger.Fatalf("failed to connect to DB: %v", err)
 	}

@@ -16,6 +16,7 @@ type Config struct {
 	ApiVersion,
 	WEB_URL,
 	AppName string
+	SecureCookie       bool
 	AllowedEmails      []string
 	PoolCfg            PoolCfg
 	MailCfg            ResendMailCfg
@@ -165,6 +166,7 @@ func Load() (*Config, error) {
 		ApiVersion:    ApiVersion,
 		AppName:       AppName,
 		AllowedEmails: AllowedEmails,
+		SecureCookie:  true,
 		PoolCfg: PoolCfg{
 			MaxConns:        int32(MaxConns),
 			MinConns:        int32(MinConns),

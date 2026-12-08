@@ -156,7 +156,7 @@ func (h *Handler) SigninUser() http.HandlerFunc {
 			Value:    session.Token,
 			Path:     "/",
 			HttpOnly: true,
-			Secure:   false,
+			Secure:   h.secureCookie,
 			SameSite: http.SameSiteLaxMode,
 			MaxAge:   3600 * 24 * 7,
 		})
@@ -222,7 +222,7 @@ func (h *Handler) VerifyEmail() http.HandlerFunc {
 			Value:    session.Token,
 			Path:     "/",
 			HttpOnly: true,
-			Secure:   false,
+			Secure:   h.secureCookie,
 			SameSite: http.SameSiteLaxMode,
 			MaxAge:   3600 * 24 * 7,
 		})
@@ -254,7 +254,7 @@ func (h *Handler) LogoutUser() http.HandlerFunc {
 			Value:    "",
 			Path:     "/",
 			HttpOnly: true,
-			Secure:   false,
+			Secure:   h.secureCookie,
 			SameSite: http.SameSiteLaxMode,
 			MaxAge:   0,
 		})

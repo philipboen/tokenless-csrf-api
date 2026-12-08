@@ -9,7 +9,7 @@ import (
 	"go.uber.org/zap"
 )
 
-func DBConnect(ctx context.Context, url string, cfg vars.PoolCfg, appEnv string, logger *zap.SugaredLogger) (*pgxpool.Pool, error) {
+func DBConnect(ctx context.Context, url string, cfg vars.PoolCfg, logger *zap.SugaredLogger) (*pgxpool.Pool, error) {
 	poolCfg, err := pgxpool.ParseConfig(url)
 	if err != nil {
 		return nil, err

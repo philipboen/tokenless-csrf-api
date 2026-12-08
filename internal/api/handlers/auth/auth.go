@@ -15,6 +15,7 @@ type Handler struct {
 	authService    AuthService
 	sessionService SessionService
 	allowedEmails  []string
+	secureCookie   bool
 }
 
 func NewHandler(
@@ -23,6 +24,7 @@ func NewHandler(
 	authService AuthService,
 	sessionService SessionService,
 	allowedEmails []string,
+	secureCookie bool,
 ) *Handler {
 	return &Handler{
 		logger:         logger,
@@ -30,6 +32,7 @@ func NewHandler(
 		authService:    authService,
 		sessionService: sessionService,
 		allowedEmails:  allowedEmails,
+		secureCookie:   secureCookie,
 	}
 }
 
