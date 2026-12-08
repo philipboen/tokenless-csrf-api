@@ -111,13 +111,11 @@ jobs:
           echo "Updating migration Job configuration..."
 
           az containerapp job update \
-            --resource-group "$AZURE_RG" \
-            --name "$MIGRATE_JOB_NAME" \
-            --image "$MIGRATE_IMAGE" \
-            --command "" \
-            --args "" \
-            --set-env-vars "DB_URL_DIRECT=secretref:db-url-direct" \
-            --only-show-errors
+          --resource-group experimental-rg \
+          --name caj-tokenless-csrf-migrate \
+          --image ghcr.io/philipboen/tokenless-csrf-migrate:d72a6b85381293eb421120c9cf720cdec08ca9c1 \
+          --env-vars "DB_URL_DIRECT=secretref:db-url-direct" \
+          --only-show-errors
 
           echo "Starting migration Job..."
 
