@@ -114,9 +114,9 @@ jobs:
             --resource-group "$AZURE_RG" \
             --name "$MIGRATE_JOB_NAME" \
             --image "$MIGRATE_IMAGE" \
-            --command "/bin/sh" \
-            --args "-c" 'migrate -path=/migrations -database="$DB_URL_DIRECT" up' \
-            --set-env-vars "DB_URL_DIRECT=secretref:db-url-direct" \
+            --command "" \
+            --args "" \
+            --env-vars "DB_URL_DIRECT=secretref:db-url-direct" \
             --only-show-errors
 
           echo "Starting migration Job..."
@@ -141,15 +141,16 @@ jobs:
 
             echo "Migration execution $EXEC_NAME status: $STATUS"
 
-            if [ "$STATUS" = "Succeeded" ]; then
-              echo "Migrations completed successfully."
-              exit 0
-            fi
-
-            if [ "$STATUS" = "Failed" ]; then
-              echo "Migrations failed."
-              exit 1
-            fi
+            case "$STATUS" in
+              Succeeded)
+                echo "Migrations completed successfully."
+                exit 0
+                ;;
+              Failed|Stopped|Degraded)
+                echo "Migration execution ended unsuccessfully: $STATUS"
+                exit 1
+                ;;
+            esac
 
             sleep 10
           done
