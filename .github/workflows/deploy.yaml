@@ -75,7 +75,7 @@ jobs:
           --project "$DOPPLER_PROJECT" \
           --config "$DOPPLER_CONFIG" \
           | jq -r 'to_entries[] | "::add-mask::\(.value)"'
-           
+
       - name: Update migration job and run migrations
         env:
           DOPPLER_TOKEN: ${{ secrets.DOPPLER_TOKEN }}
@@ -115,7 +115,7 @@ jobs:
             --name "$MIGRATE_JOB_NAME" \
             --image "$MIGRATE_IMAGE" \
             --command "/bin/sh" \
-            --args "-c" 'migrate -path=/migrations -database="$DB_URL_DIRECT" up' \
+            --args -c "migrate -path=/migrations -database=\"\$DB_URL_DIRECT\" up" \
             --set-env-vars "DB_URL_DIRECT=secretref:db-url-direct" \
             --only-show-errors
 
@@ -157,7 +157,7 @@ jobs:
           echo "Migration Job timed out."
           exit 1
           SCRIPT
-
+          
       - name: Deploy new API Container App revision
         env:
           DOPPLER_TOKEN: ${{ secrets.DOPPLER_TOKEN }}
