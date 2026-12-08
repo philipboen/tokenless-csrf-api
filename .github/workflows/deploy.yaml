@@ -75,7 +75,7 @@ jobs:
           --project "$DOPPLER_PROJECT" \
           --config "$DOPPLER_CONFIG" \
           | jq -r 'to_entries[] | "::add-mask::\(.value)"'
-
+           
       - name: Update migration job and run migrations
         env:
           DOPPLER_TOKEN: ${{ secrets.DOPPLER_TOKEN }}
@@ -92,17 +92,23 @@ jobs:
             --config "$DOPPLER_CONFIG" \
             -- bash -euo pipefail -s <<'SCRIPT'
 
-          # Validate required configuration and secrets.
-          : "${AZURE_RG:?AZURE_RESOURCE_GROUP is not configured}"
-          : "${MIGRATE_JOB_NAME:?AZURE_MIGRATE_JOB_NAME is not configured}"
-          : "${IMAGE_SHA:?Image SHA is missing}"
+          : "${AZURE_RG:?Missing Azure resource group}"
+          : "${MIGRATE_JOB_NAME:?Missing migration Job name}"
+          : "${IMAGE_SHA:?Missing image SHA}"
           : "${DB_URL_DIRECT:?DB_URL_DIRECT is missing from Doppler}"
 
           OWNER_LOWER="${GITHUB_REPOSITORY_OWNER,,}"
           MIGRATE_IMAGE="ghcr.io/${OWNER_LOWER}/tokenless-csrf-migrate:${IMAGE_SHA}"
 
-          echo "Updating migration job: $MIGRATE_JOB_NAME"
-          echo "Migration image: $MIGRATE_IMAGE"
+          echo "Updating migration Job secret..."
+
+          az containerapp job secret set \
+            --resource-group "$AZURE_RG" \
+            --name "$MIGRATE_JOB_NAME" \
+            --secrets "db-url-direct=$DB_URL_DIRECT" \
+            --only-show-errors
+
+          echo "Updating migration Job configuration..."
 
           az containerapp job update \
             --resource-group "$AZURE_RG" \
@@ -110,9 +116,10 @@ jobs:
             --image "$MIGRATE_IMAGE" \
             --command "/bin/sh" \
             --args "-c" 'migrate -path=/migrations -database="$DB_URL_DIRECT" up' \
-            --secrets "db-url-direct=$DB_URL_DIRECT" \
-            --env-vars "DB_URL_DIRECT=secretref:db-url-direct" \
+            --set-env-vars "DB_URL_DIRECT=secretref:db-url-direct" \
             --only-show-errors
+
+          echo "Starting migration Job..."
 
           EXEC_NAME=$(az containerapp job start \
             --resource-group "$AZURE_RG" \
@@ -120,9 +127,9 @@ jobs:
             --only-show-errors \
             --query name -o tsv)
 
-          : "${EXEC_NAME:?Azure did not return a migration execution name}"
+          : "${EXEC_NAME:?Azure did not return an execution name}"
 
-          echo "Started migration execution: $EXEC_NAME"
+          echo "Started execution: $EXEC_NAME"
 
           for i in $(seq 1 60); do
             STATUS=$(az containerapp job execution show \
@@ -135,19 +142,19 @@ jobs:
             echo "Migration execution $EXEC_NAME status: $STATUS"
 
             if [ "$STATUS" = "Succeeded" ]; then
-              echo "Database migrations completed successfully."
+              echo "Migrations completed successfully."
               exit 0
             fi
 
             if [ "$STATUS" = "Failed" ]; then
-              echo "Database migrations failed."
+              echo "Migrations failed."
               exit 1
             fi
 
             sleep 10
           done
 
-          echo "Migration job timed out."
+          echo "Migration Job timed out."
           exit 1
           SCRIPT
 
