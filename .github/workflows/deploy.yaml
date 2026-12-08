@@ -93,20 +93,15 @@ jobs:
           --config "$DOPPLER_CONFIG" \
           -- bash -c '
             set -euo pipefail
-            az containerapp job secret set \
-              --resource-group "$AZURE_RG" \
-              --name "$MIGRATE_JOB_NAME" \
-              --secrets "db-url-direct=$DB_URL_DIRECT" \
-              --only-show-errors
-
             az containerapp job update \
-              --resource-group "$AZURE_RG" \
-              --name "$MIGRATE_JOB_NAME" \
-              --image "'"$MIGRATE_IMAGE"'" \
-              --command "/bin/sh" \
-              --args "-c" '\''migrate -path=/migrations -database="$DB_URL_DIRECT" up'\'' \
-              --set-env-vars "DB_URL_DIRECT=secretref:db-url-direct" \
-              --only-show-errors
+            --resource-group "$AZURE_RG" \
+            --name "$MIGRATE_JOB_NAME" \
+            --image "$MIGRATE_IMAGE" \
+            --command "/bin/sh" \
+            --args "-c" 'migrate -path=/migrations -database="$DB_URL_DIRECT" up' \
+            --secrets "db-url-direct=$DB_URL_DIRECT" \
+            --env-vars "DB_URL_DIRECT=secretref:db-url-direct" \
+            --only-show-errors
 
             EXEC_NAME=$(az containerapp job start \
               --resource-group "$AZURE_RG" \
