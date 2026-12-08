@@ -115,7 +115,7 @@ jobs:
             --name "$MIGRATE_JOB_NAME" \
             --image "$MIGRATE_IMAGE" \
             --command "/bin/sh" \
-            --args -c "migrate -path=/migrations -database=\"\$DB_URL_DIRECT\" up" \
+            --args "-c" 'migrate -path=/migrations -database="$DB_URL_DIRECT" up' \
             --set-env-vars "DB_URL_DIRECT=secretref:db-url-direct" \
             --only-show-errors
 
