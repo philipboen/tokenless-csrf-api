@@ -19,15 +19,15 @@ type ScryptHasher struct {
 func NewScryptHasher(N, r, p, keyLen, saltLen int) (*ScryptHasher, error) {
 	switch {
 	case N <= 0:
-		return nil, errors.New("N parameter must be positive")
+		return nil, errors.New("n parameter must be positive")
 	case r <= 0:
 		return nil, errors.New("r parameter must be positive")
 	case p <= 0:
 		return nil, errors.New("p parameter must be positive")
 	case keyLen <= 0:
-		return nil, errors.New("keyLen parameter must be positive")
+		return nil, errors.New("keylen parameter must be positive")
 	case saltLen <= 0:
-		return nil, errors.New("saltLen parameter must be positive")
+		return nil, errors.New("saltlen parameter must be positive")
 	}
 
 	return &ScryptHasher{
