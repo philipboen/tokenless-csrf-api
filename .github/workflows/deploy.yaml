@@ -1,0 +1,180 @@
+name: deploy
+
+on:
+  workflow_run:
+    workflows: ["build-images"]
+    types: [completed]
+    branches:
+      - main
+  workflow_dispatch:
+    inputs:
+      image_sha:
+        description: 'Commit SHA tag to deploy'
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-prod
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success')
+    runs-on: ubuntu-24.04
+    environment: production
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Resolve target SHA
+        id: target
+        env:
+          INPUT_IMAGE_SHA: ${{ inputs.image_sha }}
+        run: |
+          set -euo pipefail
+
+          if [ -n "$INPUT_IMAGE_SHA" ]; then
+            SHA="$INPUT_IMAGE_SHA"
+          elif [ "${{ github.event_name }}" = "workflow_run" ]; then
+            SHA="${{ github.event.workflow_run.head_sha }}"
+          else
+            SHA="${{ github.sha }}"
+          fi
+
+          if [[ ! "$SHA" =~ ^[0-9a-fA-F]{40}$ ]]; then
+            echo "Invalid commit SHA: expected 40 hexadecimal characters."
+            exit 1
+          fi
+
+          SHA="${SHA,,}"
+          echo "sha=$SHA" >> "$GITHUB_OUTPUT"
+
+      - name: Azure login (OIDC)
+        uses: azure/login@v3
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      
+      - name: Install Doppler CLI
+        uses: dopplerhq/cli-action@v4
+
+      - name: Mask Doppler secrets
+        env:
+          DOPPLER_TOKEN: ${{ secrets.DOPPLER_TOKEN }}
+          DOPPLER_PROJECT: ${{ vars.DOPPLER_PROJECT }}
+          DOPPLER_CONFIG: ${{ vars.DOPPLER_CONFIG }}
+        run: |
+          set -euo pipefail
+          doppler secrets download --no-file --format json \
+          --project "$DOPPLER_PROJECT" \
+          --config "$DOPPLER_CONFIG" \
+          | jq -r 'to_entries[] | "::add-mask::\(.value)"'
+
+      - name: Update migration job and run migrations
+        env:
+          DOPPLER_TOKEN: ${{ secrets.DOPPLER_TOKEN }}
+          AZURE_RG: ${{ vars.AZURE_RESOURCE_GROUP }}
+          IMAGE_SHA: ${{ steps.target.outputs.sha }}
+          MIGRATE_JOB_NAME: ${{ vars.AZURE_MIGRATE_JOB_NAME }}
+          DOPPLER_PROJECT: ${{ vars.DOPPLER_PROJECT }}
+          DOPPLER_CONFIG: ${{ vars.DOPPLER_CONFIG }}
+        run: |
+          set -euo pipefail
+          OWNER_LOWER="${GITHUB_REPOSITORY_OWNER,,}"
+          MIGRATE_IMAGE="ghcr.io/${OWNER_LOWER}/tokenless-csrf-migrate:${IMAGE_SHA}"
+
+          doppler run --project "$DOPPLER_PROJECT" \
+          --config "$DOPPLER_CONFIG" \
+          -- bash -c '
+            set -euo pipefail
+            az containerapp job secret set \
+              --resource-group "$AZURE_RG" \
+              --name "$MIGRATE_JOB_NAME" \
+              --secrets "db-url-direct=$DB_URL_DIRECT" \
+              --only-show-errors
+
+            az containerapp job update \
+              --resource-group "$AZURE_RG" \
+              --name "$MIGRATE_JOB_NAME" \
+              --image "'"$MIGRATE_IMAGE"'" \
+              --command "/bin/sh" \
+              --args "-c" '\''migrate -path=/migrations -database="$DB_URL_DIRECT" up'\'' \
+              --set-env-vars "DB_URL_DIRECT=secretref:db-url-direct" \
+              --only-show-errors
+
+            EXEC_NAME=$(az containerapp job start \
+              --resource-group "$AZURE_RG" \
+              --name "$MIGRATE_JOB_NAME" \
+              --only-show-errors \
+              --query name -o tsv)
+
+            for i in $(seq 1 60); do
+              STATUS=$(az containerapp job execution show \
+              --resource-group "$AZURE_RG" \
+              --name "$MIGRATE_JOB_NAME" \
+              --job-execution-name "$EXEC_NAME" \
+              --query "properties.status" \
+              -o tsv)
+              echo "Migration execution $EXEC_NAME status: $STATUS"
+              if [ "$STATUS" = "Succeeded" ]; then
+                exit 0
+              fi
+              if [ "$STATUS" = "Failed" ]; then
+                exit 1
+              fi
+              sleep 10
+            done
+
+            echo "Migration job timed out"
+            exit 1
+          '
+      - name: Deploy new API Container App revision
+        env:
+          DOPPLER_TOKEN: ${{ secrets.DOPPLER_TOKEN }}
+          DOPPLER_PROJECT: ${{ vars.DOPPLER_PROJECT }}
+          DOPPLER_CONFIG: ${{ vars.DOPPLER_CONFIG }}
+          AZURE_RG: ${{ vars.AZURE_RESOURCE_GROUP }}
+          IMAGE_SHA: ${{ steps.target.outputs.sha }}
+          API_APP_NAME: ${{ vars.AZURE_API_APP_NAME }}
+        run: |
+          set -euo pipefail
+          OWNER_LOWER="${GITHUB_REPOSITORY_OWNER,,}"
+          API_IMAGE="ghcr.io/${OWNER_LOWER}/tokenless-csrf-api:${IMAGE_SHA}"
+
+          doppler run --project "$DOPPLER_PROJECT" \
+          --config "$DOPPLER_CONFIG" \
+          -- bash -c '
+            set -euo pipefail
+            az containerapp secret set \
+              --resource-group "$AZURE_RG" \
+              --name "$API_APP_NAME" \
+              --secrets \
+                "db-url=$DB_URL" \
+                "resend-api-key=$RESEND_API_KEY" \
+              --only-show-errors
+
+            az containerapp update \
+              --resource-group "$AZURE_RG" \
+              --name "$API_APP_NAME" \
+              --image "'"$API_IMAGE"'" \
+              --set-env-vars \
+                "APP_ENV=$APP_ENV" \
+                "LISTEN_ADDR=$LISTEN_ADDR" \
+                "WEB_URL=$WEB_URL" \
+                "APP_NAME=$APP_NAME" \
+                "FROM_EMAIL=$FROM_EMAIL" \
+                "ALLOWED_EMAILS=$ALLOWED_EMAILS" \
+                "MAIL_VERIFICATION_PATH=$MAIL_VERIFICATION_PATH" \
+                "MAIL_RESET_PASSWORD_PATH=$MAIL_RESET_PASSWORD_PATH" \
+                "PoolCfg_MinConns=2" \
+                "PoolCfg_MaxConns=10" \
+                "DB_URL=secretref:db-url" \
+                "RESEND_API_KEY=secretref:resend-api-key" \
+              --only-show-errors
+          '
