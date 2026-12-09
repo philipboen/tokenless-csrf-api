@@ -101,7 +101,6 @@ jobs:
           MIGRATE_IMAGE="ghcr.io/${OWNER_LOWER}/tokenless-csrf-migrate:${IMAGE_SHA}"
 
           echo "Updating migration Job secret..."
-
           az containerapp job secret set \
             --resource-group "$AZURE_RG" \
             --name "$MIGRATE_JOB_NAME" \
@@ -109,16 +108,33 @@ jobs:
             --only-show-errors
 
           echo "Updating migration Job configuration..."
-
           az containerapp job update \
             --resource-group "$AZURE_RG" \
             --name "$MIGRATE_JOB_NAME" \
             --image "$MIGRATE_IMAGE" \
+            --command "/bin/sh" \
+            --args "/migrate.sh" \
             --set-env-vars "DB_URL_DIRECT=secretref:db-url-direct" \
             --only-show-errors
 
-          echo "Starting migration Job..."
+          echo "Verifying migration Job configuration..."
+          CONTAINER_CFG=$(az containerapp job show \
+            --resource-group "$AZURE_RG" \
+            --name "$MIGRATE_JOB_NAME" \
+            --query "properties.template.containers[0]" \
+            -o json)
 
+          echo "$CONTAINER_CFG" | jq '{command: .command, args: .args, image: .image}'
+
+          echo "$CONTAINER_CFG" | jq -e '
+            .command == ["/bin/sh"] and
+            .args == ["/migrate.sh"]
+          ' > /dev/null || {
+            echo "Migration Job has an invalid startup configuration."
+            exit 1
+          }
+
+          echo "Starting migration Job..."
           EXEC_NAME=$(az containerapp job start \
             --resource-group "$AZURE_RG" \
             --name "$MIGRATE_JOB_NAME" \
@@ -126,7 +142,6 @@ jobs:
             --query name -o tsv)
 
           : "${EXEC_NAME:?Azure did not return an execution name}"
-
           echo "Started execution: $EXEC_NAME"
 
           for i in $(seq 1 60); do
@@ -156,7 +171,7 @@ jobs:
           echo "Migration Job timed out."
           exit 1
           SCRIPT
-
+             
       - name: Deploy new API Container App revision
         env:
           DOPPLER_TOKEN: ${{ secrets.DOPPLER_TOKEN }}
