@@ -21,15 +21,18 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  deploy:
+  preflight:
+    name: Preflight
     if: >-
       github.event_name == 'workflow_dispatch' ||
       (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success')
     runs-on: ubuntu-24.04
-    environment: production
     permissions:
       contents: read
-      id-token: write
+      actions: read
+    outputs:
+      sha: ${{ steps.target.outputs.sha }}
+      proceed: ${{ steps.gate.outputs.proceed }}
     steps:
       - name: Resolve target SHA
         id: target
@@ -54,6 +57,50 @@ jobs:
           SHA="${SHA,,}"
           echo "sha=$SHA" >> "$GITHUB_OUTPUT"
 
+      - name: Verify CI is green and this SHA is current
+        id: gate
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          SHA="${{ steps.target.outputs.sha }}"
+
+          # 1) The audit (CI) workflow must have succeeded for this exact SHA.
+          conclusion=$(gh api \
+            "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$SHA&per_page=100" \
+            --jq '([.workflow_runs[] | select(.name=="audit")] | sort_by(.created_at) | last | .conclusion) // "none"')
+
+          if [ "$conclusion" != "success" ]; then
+            echo "::error::CI (audit) is not green for $SHA (conclusion=$conclusion)"
+            exit 1
+          fi
+
+          # 2) Skip if a newer commit is already on main (avoids stale/out-of-order deploys).
+          #    Only applies to automated deploys; a manual workflow_dispatch is allowed to
+          #    (re)deploy any SHA the operator explicitly chose.
+          if [ "${{ github.event_name }}" = "workflow_run" ]; then
+            latest=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
+            if [ "$SHA" != "$latest" ]; then
+              echo "::notice::SHA $SHA is stale (main is $latest); skipping deploy"
+              echo "proceed=false" >> "$GITHUB_OUTPUT"
+            else
+              echo "proceed=true" >> "$GITHUB_OUTPUT"
+            fi
+          else
+            echo "::notice::Manual dispatch; bypassing stale-SHA check"
+            echo "proceed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  deploy:
+    name: Deploy
+    needs: preflight
+    if: needs.preflight.outputs.proceed == 'true'
+    runs-on: ubuntu-24.04
+    environment: production
+    permissions:
+      contents: read
+      id-token: write
+    steps:
       - name: Azure login (OIDC)
         uses: azure/login@v3
         with:
@@ -80,7 +127,7 @@ jobs:
         env:
           DOPPLER_TOKEN: ${{ secrets.DOPPLER_TOKEN }}
           AZURE_RG: ${{ vars.AZURE_RESOURCE_GROUP }}
-          IMAGE_SHA: ${{ steps.target.outputs.sha }}
+          IMAGE_SHA: ${{ needs.preflight.outputs.sha }}
           MIGRATE_JOB_NAME: ${{ vars.AZURE_MIGRATE_JOB_NAME }}
           DOPPLER_PROJECT: ${{ vars.DOPPLER_PROJECT }}
           DOPPLER_CONFIG: ${{ vars.DOPPLER_CONFIG }}
@@ -178,7 +225,7 @@ jobs:
           DOPPLER_PROJECT: ${{ vars.DOPPLER_PROJECT }}
           DOPPLER_CONFIG: ${{ vars.DOPPLER_CONFIG }}
           AZURE_RG: ${{ vars.AZURE_RESOURCE_GROUP }}
-          IMAGE_SHA: ${{ steps.target.outputs.sha }}
+          IMAGE_SHA: ${{ needs.preflight.outputs.sha }}
           API_APP_NAME: ${{ vars.AZURE_API_APP_NAME }}
         run: |
           set -euo pipefail

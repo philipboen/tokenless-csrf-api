@@ -27,6 +27,20 @@ func (a *App) registerRoutes() {
 	}
 
 	a.Router.Route(basePath, func(r chi.Router) {
+		r.Use(cors.Handler(cors.Options{
+			AllowedOrigins: []string{a.Config.WEB_URL},
+			AllowedMethods: []string{
+				"GET", "POST", "PUT",
+				"PATCH", "DELETE", "OPTIONS",
+			},
+			AllowedHeaders: []string{
+				"Accept", "Authorization",
+				"Content-Type", "X-CSRF-Protection",
+			},
+			AllowCredentials: true,
+			MaxAge:           300,
+		}))
+
 		routes.RegisterHealthRoutes(
 			r, a.Deps,
 			a.Config, a.TagVersion,
@@ -38,20 +52,6 @@ func (a *App) registerRoutes() {
 				a.Config.AppRateLimiterCfg.Burst,
 				a.Deps.Logger,
 			))
-
-			r.Use(cors.Handler(cors.Options{
-				AllowedOrigins: []string{a.Config.WEB_URL},
-				AllowedMethods: []string{
-					"GET", "POST", "PUT",
-					"PATCH", "DELETE", "OPTIONS",
-				},
-				AllowedHeaders: []string{
-					"Accept", "Authorization",
-					"Content-Type", "X-CSRF-Protection",
-				},
-				AllowCredentials: true,
-				MaxAge:           300,
-			}))
 
 			r.Use(
 				cop.Handler,
